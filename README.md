@@ -115,7 +115,7 @@ Cấu trúc có thể thay đổi khi khởi tạo dự án.
 | Phase 4 | Testing, Stress Lab, tối ưu, triển khai |
 | Phase 5 | Hoàn thiện báo cáo, demo và bảo vệ đồ án |
 
-Cần được xem xét về điều chỉnh thêm
+Cần được xem xét về điều chỉnh thêm nếu cần.
 
 ## 8. Phân chia công việc dự kiến
 
