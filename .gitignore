@@ -1,0 +1,64 @@
+# .NET build outputs
+**/bin/
+**/obj/
+**/out/
+artifacts/
+publish/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Visual Studio Code
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+
+# JetBrains Rider
+.idea/
+*.sln.iml
+
+# Test results
+TestResults/
+**/TestResults/
+*.coverage
+*.coveragexml
+coverage/
+playwright-report/
+test-results/
+
+# Local and sensitive environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/secrets.json
+appsettings.Local.json
+**/appsettings.Local.json
+appsettings.Development.local.json
+**/appsettings.Development.local.json
+
+# Logs
+*.log
+logs/
+**/logs/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Node.js (if frontend tooling is added)
+node_modules/
+.npm/
+dist/
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
