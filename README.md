@@ -10,8 +10,6 @@
 
 Điểm nổi bật của hệ thống là **cơ chế giữ ghế tạm thời và chống đặt trùng ghế**, đảm bảo tính nhất quán dữ liệu khi nhiều người dùng đồng thời đặt cùng một vị trí.
 
-Dự án được phát triển bởi nhóm 2 sinh viên trong khuôn khổ môn học SE347 — Công nghệ Web và Ứng dụng.
-
 ## 2. Mục tiêu dự án
 
 - Xây dựng website đặt vé sự kiện với giao diện trực quan, responsive.
