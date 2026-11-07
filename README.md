@@ -1,6 +1,6 @@
 # 🎟️ EventSeat — Event Ticket Booking System
 
-**Đồ án môn học SE347 — Công nghệ Web và Ứng dụng**
+**Đồ án môn học SE347 — Công nghệ web và ứng dụng**
 
 **Trường Đại học Công nghệ Thông tin — ĐHQG TP.HCM**
 
@@ -62,7 +62,7 @@ Hệ thống phải đảm bảo:
 - Transaction và cơ chế đồng bộ ở database bảo vệ dữ liệu khi có nhiều request đồng thời.
 - Giao diện cập nhật trạng thái ghế định kỳ bằng polling.
 
-Dự kiến có **Stress Lab** để kiểm thử tình huống 50 yêu cầu đồng thời tranh chấp một ghế.
+Dự kiến có **Stress Lab** để kiểm thử tình huống nhiều yêu cầu đồng thời tranh chấp một ghế.
 
 ## 4. Công nghệ dự kiến
 
@@ -117,6 +117,8 @@ Cấu trúc có thể thay đổi khi khởi tạo dự án.
 | Phase 4 | Testing, Stress Lab, tối ưu, triển khai |
 | Phase 5 | Hoàn thiện báo cáo, demo và bảo vệ đồ án |
 
+Cần được xem xét về điều chỉnh thêm
+
 ## 8. Phân chia công việc dự kiến
 
 **Member A — Backend & Database**
@@ -139,8 +141,6 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 ## 9. Quy trình GitHub
 
-Nhóm sử dụng GitHub để quản lý source code và tiến độ phát triển.
-
 **Quy tắc làm việc:**
 
 1. `main` là branch chứa phiên bản ổn định.
@@ -148,15 +148,6 @@ Nhóm sử dụng GitHub để quản lý source code và tiến độ phát tri
 3. Tạo Pull Request để review và tích hợp.
 4. Không commit thông tin nhạy cảm như password, API key hay database credentials.
 5. Commit message cần mô tả rõ thay đổi.
-
-Ví dụ:
-
-```bash
-git checkout -b feature/seat-booking
-git add .
-git commit -m "feat: implement seat hold mechanism"
-git push origin feature/seat-booking
-```
 
 ## 10. Trạng thái dự án
 
@@ -172,4 +163,4 @@ Hướng dẫn cài đặt, chạy ứng dụng và đường dẫn demo sẽ đ
 
 **SE347 — Web Development and Application**
 
-*EventSeat | Academic Project | 2-Member Team*
+*EventSeat | Academic Project*
