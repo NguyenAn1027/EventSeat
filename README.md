@@ -4,25 +4,161 @@
 
 **Trường Đại học Công nghệ Thông tin — ĐHQG TP.HCM**
 
-EventSeat là đồ án của nhóm hai sinh viên. Mục tiêu MVP là cho khách tìm sự kiện, chọn suất diễn, giữ ghế và nhận vé điện tử sau khi xác nhận thanh toán giả lập. Cơ chế chống đặt trùng là yêu cầu của MVP.
+## 1. Giới thiệu
 
-## Trạng thái Phase 0
+**EventSeat** là ứng dụng web đặt vé sự kiện trực tuyến, cho phép người dùng tìm kiếm sự kiện, lựa chọn suất diễn, chọn vị trí ghế ngồi và đặt vé một cách thuận tiện.
 
-| Phạm vi | Trạng thái |
+Điểm nổi bật của hệ thống là **cơ chế giữ ghế tạm thời và chống đặt trùng ghế**, đảm bảo tính nhất quán dữ liệu khi nhiều người dùng đồng thời đặt cùng một vị trí.
+
+## 2. Mục tiêu dự án
+
+- Xây dựng website đặt vé sự kiện với giao diện trực quan, responsive.
+- Áp dụng kiến trúc MVC và mô hình Client–Server.
+- Triển khai Authentication, Authorization, CRUD và AJAX.
+- Xây dựng sơ đồ ghế tương tác.
+- Thiết kế cơ chế giữ ghế trong 5 phút.
+- Ngăn chặn đặt trùng ghế bằng transaction và các ràng buộc ở cơ sở dữ liệu.
+- Cung cấp vé điện tử với mã QR.
+- Xây dựng trang quản trị sự kiện và đơn đặt vé.
+- Kiểm thử tính đúng đắn khi nhiều người dùng đặt vé đồng thời.
+- Triển khai ứng dụng lên môi trường thực tế.
+
+## 3. Chức năng chính
+
+### Khách hàng (User)
+
+- Đăng ký, đăng nhập và quản lý phiên đăng nhập.
+- Xem danh sách và chi tiết sự kiện.
+- Tìm kiếm, lọc sự kiện bằng AJAX.
+- Lựa chọn suất diễn.
+- Xem sơ đồ ghế với các trạng thái:
+  - Available — Ghế còn trống.
+  - Held — Ghế đang được giữ.
+  - Booked — Ghế đã được đặt.
+- Chọn ghế và giữ ghế trong 5 phút.
+- Theo dõi thời gian giữ ghế còn lại.
+- Xác nhận đặt vé thông qua thanh toán giả lập.
+- Nhận vé điện tử kèm mã QR.
+- Xem lịch sử đặt vé.
+
+### Quản trị viên (Admin)
+
+- Quản lý sự kiện (CRUD).
+- Quản lý suất diễn và sơ đồ ghế.
+- Quản lý giá vé.
+- Theo dõi đơn đặt vé.
+- Xem thống kê doanh thu giả lập cơ bản.
+
+### Cơ chế chống đặt trùng ghế
+
+Hệ thống phải đảm bảo:
+
+- Một ghế trong một suất diễn không thể được đặt thành công bởi hai người khác nhau.
+- Ghế được giữ tạm thời trong 5 phút.
+- Khi hết hạn, ghế có thể được người khác lựa chọn.
+- Hệ thống kiểm tra quyền sở hữu và thời hạn giữ ghế trước khi xác nhận.
+- Transaction và cơ chế đồng bộ ở database bảo vệ dữ liệu khi có nhiều request đồng thời.
+- Giao diện cập nhật trạng thái ghế định kỳ bằng polling.
+
+Dự kiến có **Stress Lab** để kiểm thử tình huống nhiều yêu cầu đồng thời tranh chấp một ghế.
+
+## 4. Công nghệ dự kiến
+
+| Thành phần | Công nghệ |
 |---|---|
-| Đợt 1 trên GitHub | Tài liệu phạm vi, yêu cầu, thiết kế và kế hoạch bàn giao |
-| Nền tảng trong ZIP rà soát | ASP.NET Core MVC/Razor, giao diện ASP.NET Core Identity mặc định, catalog đọc PostgreSQL với tìm kiếm Fetch, hai EF Core migrations và seed. Mã nguồn được bàn giao ở đợt 2 |
-| Kiểm chứng gói ZIP ngày 11/11/2026 | 23/23 test xUnit đạt trên PostgreSQL 17 và publish Release thành công trong môi trường rà soát. Kết quả GitHub Actions được theo dõi riêng |
-| Phase 1 trở đi | Hoàn thiện phân quyền và Admin CRUD, sau đó làm sơ đồ ghế, giữ ghế, xác nhận đặt vé, QR và Stress Lab |
+| Backend | ASP.NET Core MVC (C#) |
+| Frontend | HTML5, CSS3, JavaScript, Razor |
+| UI Framework | Bootstrap 5 |
+| Database | PostgreSQL |
+| ORM | Entity Framework Core |
+| Authentication | ASP.NET Core Identity |
+| AJAX | Fetch API |
+| Testing | xUnit, Integration Tests |
+| Version Control | Git & GitHub |
+| Deployment | Docker / Cloud Hosting |
 
-Đích MVP gồm giữ ghế tối đa 5 phút, polling mỗi 4 giây, xác nhận giả lập, vé QR và lịch sử vé. [ADR-002](docs/adr/002-seat-concurrency.md) mô tả giao thức khóa dự kiến. Stress Lab sẽ kiểm tra 50 yêu cầu tranh cùng một ghế khi luồng giữ ghế đã có mã nguồn.
+*Tech stack có thể được điều chỉnh sau khi nhóm hoàn tất bước phân tích và thiết kế.*
 
-## Tài liệu
+## 5. Kiến trúc hệ thống
 
-- Phạm vi và yêu cầu. [Mô tả đồ án của nhóm](docs/Mo_ta_do_an_SE347_EventSeat.docx), [đối chiếu nguồn](docs/SOURCE_REVIEW.md), [ma trận yêu cầu](docs/REQUIREMENTS.md) và [PRD](docs/PRD.md).
-- Thiết kế. [Giao diện](docs/UI_UX.md), [kiến trúc](docs/ARCHITECTURE.md), [mô hình dữ liệu](docs/ERD.md), [API](docs/API.md) và [quyết định về stack](docs/adr/001-stack-and-architecture.md).
-- Theo dõi dự án. [Kế hoạch phát triển](docs/PROJECT_PLAN.md), [phân công và bằng chứng đóng góp](docs/TEAM_CONTRIBUTIONS.md) và [trạng thái bàn giao](docs/PROJECT_STATE.md).
+Dự kiến sử dụng kiến trúc **MVC kết hợp Modular Monolith**, tổ chức thành các thành phần:
 
-## Bàn giao và review
+- **Presentation Layer:** Giao diện và tương tác người dùng.
+- **Controller Layer:** Tiếp nhận và xử lý HTTP requests.
+- **Business Logic Layer:** Xử lý sự kiện, giữ ghế và đặt vé.
+- **Data Access Layer:** Truy cập và thao tác cơ sở dữ liệu.
+- **Database:** Lưu trữ thông tin tài khoản, sự kiện, ghế, đơn hàng và vé.
 
-Đợt 2 đưa nền tảng chạy được lên nhánh `feat/phase0-foundation`. Đợt 3 bổ sung Docker, CI, hướng dẫn chạy và bằng chứng kiểm thử. Khi đủ ba đợt, nhóm dùng một PR từ nhánh này về `main` để review chéo. Giữ `main` làm nhánh ổn định và lưu cấu hình nhạy cảm ngoài Git.
+Thiết kế chi tiết sẽ được bổ sung trong thư mục `docs/`.
+
+## 6. Cấu trúc thư mục dự kiến
+
+```text
+EventSeat-SE347/
+├── src/                  # Source code
+├── tests/                # Automated tests
+├── docs/                 # Project documentation
+├── .gitignore
+└── README.md
+```
+
+Cấu trúc có thể thay đổi khi khởi tạo dự án.
+
+## 7. Kế hoạch phát triển
+
+| Giai đoạn | Nội dung |
+|---|---|
+| Phase 0 | Phân tích yêu cầu, lựa chọn công nghệ, thiết kế hệ thống |
+| Phase 1 | Khởi tạo dự án, Database, Authentication, Event CRUD |
+| Phase 2 | Sơ đồ ghế, giữ ghế 5 phút, chống đặt trùng |
+| Phase 3 | Đặt vé, QR Ticket, Admin Dashboard |
+| Phase 4 | Testing, Stress Lab, tối ưu, triển khai |
+| Phase 5 | Hoàn thiện báo cáo, demo và bảo vệ đồ án |
+
+Cần được xem xét về điều chỉnh thêm nếu cần.
+
+## 8. Phân chia công việc dự kiến
+
+**Member A — Backend & Database**
+- Thiết kế cơ sở dữ liệu.
+- Authentication và Authorization.
+- Xây dựng nghiệp vụ giữ ghế và đặt vé.
+- Xử lý concurrency và transaction.
+- Ticket QR và kiểm thử backend.
+
+**Member B — Frontend & Administration**
+- Thiết kế giao diện website.
+- Trang danh sách và chi tiết sự kiện.
+- Giao diện chọn ghế, countdown và AJAX.
+- Trang quản trị.
+- Responsive UI và kiểm thử giao diện.
+
+**Cả hai thành viên** cùng chịu trách nhiệm tích hợp, kiểm thử, code review, triển khai và chuẩn bị báo cáo.
+
+Phân công sẽ được điều chỉnh dựa trên khối lượng công việc thực tế.
+
+## 9. Quy trình GitHub
+
+**Quy tắc làm việc:**
+
+1. `main` là branch chứa phiên bản ổn định.
+2. Mỗi tính năng được phát triển trên một feature branch riêng.
+3. Tạo Pull Request để review và tích hợp.
+4. Không commit thông tin nhạy cảm như password, API key hay database credentials.
+5. Commit message cần mô tả rõ thay đổi.
+
+## 10. Trạng thái dự án
+
+**Current Status: Planning / Initial Setup**
+
+Dự án đang trong giai đoạn phân tích yêu cầu và thiết lập môi trường phát triển.
+
+Các chức năng được liệt kê trong README là **mục tiêu triển khai**, chưa phải những chức năng đã hoàn thành.
+
+Hướng dẫn cài đặt, chạy ứng dụng và đường dẫn demo sẽ được cập nhật sau khi có phiên bản chạy được.
+
+---
+
+**SE347 — Web Development and Application**
+
+*EventSeat | Academic Project*
