@@ -1,0 +1,36 @@
+# Trạng thái bàn giao EventSeat
+
+Cập nhật 11/11/2026. [Bản mô tả đồ án của nhóm](Mo_ta_do_an_SE347_EventSeat.docx), [PRD](PRD.md) và [ma trận yêu cầu](REQUIREMENTS.md).
+
+## Nền tảng trong gói Phase 0
+
+- MVC/Razor với Home, danh sách và chi tiết sự kiện đã Published, tìm kiếm bằng Fetch và catalog đọc PostgreSQL.
+- ASP.NET Core Identity với UI mặc định, migrations `InitialCatalogAndIdentity` và `EnforceInventoryVenue`, seed dữ liệu demo. Migration thứ hai bổ sung ràng buộc cùng địa điểm cho inventory và nâng cấp dữ liệu hiện có.
+- Bộ test xUnit, HTTP smoke, Dockerfile/Compose và cấu hình GitHub Actions có trong ZIP bàn giao.
+
+| Môi trường | Kết quả |
+|---|---|
+| Rà soát ZIP ngày 11/11/2026 | Build Debug thành công với 0 warning và 0 error. 23/23 test xUnit đạt trên PostgreSQL 17. HTTP smoke đạt và publish Release thành công |
+| GitHub Actions | Chưa có kết quả tại đợt tài liệu. Báo cáo riêng theo commit và workflow khi chạy |
+| Kiểm chứng còn lại | Browser/mobile, chạy Docker Compose và deploy trên môi trường đích |
+
+Bộ test đã chạy bao phủ foundation, catalog, cấu hình, bảo mật cơ bản, thời gian và nâng cấp migration. Kiểm thử đồng thời cho booking thuộc giai đoạn sau.
+
+## Các đợt bàn giao GitHub
+
+Các đợt nối tiếp trên `feat/phase0-foundation`, bắt đầu từ main. [Commit gốc `6cb4df5`](https://github.com/NguyenAn1027/EventSeat/commit/6cb4df5c83719770010529fb103f63b6a60ee042).
+
+| Đợt | Nội dung |
+|---|---|
+| 1 | README, phạm vi, yêu cầu, kiến trúc, kế hoạch và sổ đóng góp |
+| 2 | Nền tảng MVC, Identity, catalog, hai migrations và seed. Đưa project xUnit cùng solution vì `EventSeat.slnx` tham chiếu project này |
+| 3 | Smoke test HTTP, Docker/CI, hướng dẫn chạy, báo cáo rà soát và bằng chứng kiểm thử. Đưa bộ hướng dẫn demo/vấn đáp cùng tài liệu chạy |
+
+Sau đợt 3, mở một PR Phase 0 để thành viên B review. Cập nhật bằng chứng theo lịch sử commit và review thực tế. [Sổ đóng góp](TEAM_CONTRIBUTIONS.md).
+
+## Phạm vi sau Phase 0
+
+- Phase 1 dự kiến hoàn thiện UI Identity, phân quyền và Admin CRUD, bao gồm kiểm tra quyền và quy tắc publish.
+- Phase 2 dự kiến bổ sung schema booking, khóa inventory, giữ ghế tối đa 5 phút, sơ đồ ghế và polling 4 giây.
+- Phase 3 dự kiến xác nhận đặt vé giả lập, idempotency, QR và lịch sử vé. Stress Lab và kiểm chứng triển khai nằm trong kế hoạch các phase sau.
+- Nền tảng và thiết kế booking. [ADR-001](adr/001-stack-and-architecture.md) và [ADR-002](adr/002-seat-concurrency.md).
