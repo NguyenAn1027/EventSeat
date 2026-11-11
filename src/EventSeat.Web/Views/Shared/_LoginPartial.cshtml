@@ -1,5 +1,10 @@
+@using EventSeat.Web.Modules.Accounts
 @if (User.Identity?.IsAuthenticated == true)
 {
+    @if (User.IsInRole(AccountRoles.Admin))
+    {
+        <a asp-controller="AdminEvents" asp-action="Index">Quản trị sự kiện</a>
+    }
     <form asp-controller="Account" asp-action="Logout" method="post">
         <button class="btn btn-outline-dark btn-sm" type="submit">Đăng xuất</button>
     </form>

@@ -1,0 +1,183 @@
+"""Smoke test for Phase 1 on a seeded local Development or Testing app.
+
+Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
+Admin. The test creates a temporary User and archives its own event at the end.
+"""
+import argparse
+import datetime
+import html
+import http.cookiejar
+import json
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from html.parser import HTMLParser
+
+
+ADMIN = "/admin/events"
+LOGIN = "/Identity/Account/Login"
+REGISTER = "/Identity/Account/Register"
+LOGOUT = "/Identity/Account/Logout"
+TOKEN = "__RequestVerificationToken"
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class HiddenInputs(HTMLParser):
+    def __init__(self, source):
+        super().__init__()
+        self.fields = {}
+        self.feed(source)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "input" and attrs.get("type") == "hidden" and attrs.get("name"):
+            self.fields[attrs["name"]] = attrs.get("value", "")
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(f"Phase 1 HTTP smoke failed: {message}")
+
+
+def client():
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
+        NoRedirect(),
+    )
+
+
+def request(session, base, path, status, fields=None):
+    data = None if fields is None else urllib.parse.urlencode(fields).encode()
+    try:
+        response = session.open(base + path, data=data, timeout=15)
+    except urllib.error.HTTPError as error:
+        response = error
+    except (urllib.error.URLError, TimeoutError):
+        raise SystemExit(f"Phase 1 HTTP smoke failed: could not reach {path}") from None
+    with response:
+        require(response.status == status, f"{path}: expected HTTP {status}, got {response.status}")
+        return html.unescape(response.read().decode()), response.headers.get("Location", "")
+
+
+def post(session, base, path, status, source, **fields):
+    token = HiddenInputs(source).fields.get(TOKEN)
+    require(token, f"missing antiforgery token before {path}")
+    return request(session, base, path, status, {TOKEN: token, **fields})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:5080")
+    base = parser.parse_args().base_url.rstrip("/")
+    url = urllib.parse.urlsplit(base)
+    if (url.scheme not in {"http", "https"} or url.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or url.username or url.path or url.query or url.fragment):
+        parser.error("use an HTTP(S) loopback origin for the seeded demo app")
+    admin_email = os.environ.get("EVENTSEAT_SMOKE_ADMIN_EMAIL")
+    admin_password = os.environ.get("EVENTSEAT_SMOKE_ADMIN_PASSWORD")
+    if not (admin_email and admin_password):
+        parser.error("set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD")
+
+    checks = []
+    guest, user, admin = client(), client(), client()
+    _, location = request(guest, base, ADMIN, 302)
+    target = urllib.parse.urlsplit(location)
+    require(target.path == LOGIN and urllib.parse.parse_qs(target.query).get("ReturnUrl") == [ADMIN],
+            "anonymous Admin challenge did not preserve the return URL")
+    request(guest, base, ADMIN + "/create", 302, {})
+    checks.append("Guest is redirected to Vietnamese login for Admin GET and POST")
+
+    suffix = uuid.uuid4().hex[:10]
+    user_email, user_password = f"phase1-smoke-{suffix}@example.invalid", f"Smoke!1{uuid.uuid4().hex}"
+    registration, _ = request(user, base, REGISTER, 200)
+    require("Tạo tài khoản" in registration, "Vietnamese registration is missing")
+    _, returned = post(user, base, REGISTER, 302, registration, **{
+        "Input.Email": user_email, "Input.Password": user_password, "Input.ConfirmPassword": user_password,
+        "returnUrl": "https://example.invalid/outside",
+    })
+    require(returned == "/", "registration accepted a non-local return URL")
+    signed_in, _ = request(user, base, "/", 200)
+    require(f'action="{LOGOUT}"' in signed_in, "registration did not sign in")
+    request(user, base, ADMIN, 403)
+    post(user, base, f"{ADMIN}/20000000-0000-0000-0000-000000000003/publish", 403, signed_in)
+    request(user, base, LOGOUT, 400, {})
+    post(user, base, LOGOUT, 302, signed_in)
+    request(user, base, ADMIN, 302)
+    login, _ = request(user, base, LOGIN, 200)
+    post(user, base, LOGIN, 302, login, **{"Input.Email": user_email, "Input.Password": user_password})
+    request(user, base, ADMIN, 403)
+    checks.append("User can register, sign out and sign in; Admin access is 403; logout requires CSRF")
+
+    login, _ = request(admin, base, LOGIN, 200)
+    _, returned = post(admin, base, LOGIN, 302, login, **{
+        "Input.Email": admin_email, "Input.Password": admin_password, "returnUrl": ADMIN,
+    })
+    require(returned == ADMIN, "Admin sign-in did not return to management")
+    form, _ = request(admin, base, ADMIN + "/create", 200)
+    title, category = f"Đêm diễn smoke {suffix}", f"Nghệ thuật {suffix}"
+    event = dict(Title=title, Slug=f"smoke-{suffix}", Category=category, Description="Dữ liệu kiểm thử Phase 1.")
+    request(admin, base, ADMIN + "/create", 400, event)
+    _, admin_path = post(admin, base, ADMIN + "/create", 302, form, **event)
+    require(admin_path.startswith(ADMIN + "/"), "create did not redirect to Admin details")
+    event_id = str(uuid.UUID(admin_path.rsplit("/", 1)[1]))
+    public_path = f"/Events/Details/{event_id}"
+    search = "/Events/Search?" + urllib.parse.urlencode({"q": title.upper(), "category": category})
+    draft, _ = request(admin, base, admin_path, 200)
+    require("status-draft" in draft, "new event is not Draft")
+    require(title not in request(guest, base, "/Events", 200)[0], "Draft appeared in catalog")
+    require("empty-state" in request(guest, base, search, 200)[0], "Draft appeared in search")
+    request(guest, base, public_path, 404)
+    post(admin, base, admin_path + "/publish", 400, draft)
+    checks.append("Admin creates Draft with CSRF; guest cannot see it; publish requires a showtime")
+
+    form, _ = request(admin, base, admin_path + "/showtimes/create", 200)
+    show_id = HiddenInputs(form).fields["Id"]
+    start = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))) + datetime.timedelta(days=30)
+    close = start - datetime.timedelta(hours=1)
+    fields = dict(Id=show_id, StartsLocal=start.strftime("%Y-%m-%dT%H:%M"),
+                  SalesCloseLocal=close.strftime("%Y-%m-%dT%H:%M"),
+                  VenueName="Hội trường smoke", VenueAddress="TP. Hồ Chí Minh")
+    show_save = admin_path + "/showtimes/save"
+    post(admin, base, show_save, 400, form, **fields, SeatsJson='[{"label":"A1","row":1,"column":1,"price":-1}]')
+    fields["SeatsJson"] = '[{"label":"A1","row":1,"column":1,"price":175000},{"label":"A2","row":1,"column":2,"price":250000}]'
+    post(admin, base, show_save, 302, form, **fields)
+    draft, _ = request(admin, base, admin_path, 200)
+    require("2 ghế" in draft and "175.000" in draft, "showtime inventory did not render")
+    request(guest, base, public_path, 404)
+    checks.append("Admin cannot save invalid pricing; a valid Draft showtime has two seats and a price")
+
+    post(admin, base, admin_path + "/publish", 302, draft)
+    catalog, _ = request(guest, base, "/Events", 200)
+    partial, _ = request(guest, base, search, 200)
+    public, _ = request(guest, base, public_path, 200)
+    require(title in catalog and f'value="{category}"' in catalog, "Published event/category missing")
+    require(title in partial and "<html" not in partial, "Published Fetch partial did not match")
+    require("Hội trường smoke" in public and "175.000" in public and start.strftime("%d/%m/%Y · %H:%M") in public,
+            "public details did not show Vietnam time, venue and price")
+    checks.append("Published event is visible in catalog, Fetch partial and public detail")
+
+    details, _ = request(admin, base, admin_path, 200)
+    require("status-published" in details and "Thêm suất diễn" not in details, "published Admin controls are wrong")
+    request(admin, base, admin_path + f"/showtimes/{show_id}/edit", 409)
+    post(admin, base, show_save, 409, details, **fields)
+    post(admin, base, admin_path + "/delete", 409, details)
+    edit, _ = request(admin, base, admin_path + "/edit", 200)
+    event["Title"] += " cập nhật"
+    post(admin, base, admin_path + "/edit", 302, edit, **event)
+    require(event["Title"] in request(guest, base, public_path, 200)[0], "public metadata did not update")
+    post(admin, base, admin_path + "/archive", 302, details)
+    request(guest, base, public_path, 404)
+    post(admin, base, admin_path + "/publish", 409, details)
+    checks.append("Published structure cannot change; metadata can; Archive hides the event")
+    print(json.dumps({"origin": base, "passed": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

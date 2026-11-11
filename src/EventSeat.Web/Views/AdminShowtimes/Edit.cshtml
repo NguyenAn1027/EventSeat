@@ -1,0 +1,86 @@
+@model EventSeat.Web.Modules.Administration.ShowtimeInput
+@using EventSeat.Web.Modules.Catalog
+@{
+    var fixedVenue = ViewData["FixedVenue"] as string;
+    var venues = ViewData["Venues"] as IReadOnlyList<Venue> ?? [];
+    ViewData["Title"] = fixedVenue is null ? "Thêm suất diễn" : "Sửa suất diễn";
+}
+
+<a class="back-link" asp-controller="AdminEvents" asp-action="Details" asp-route-id="@Model.EventId">← Về chi tiết quản trị</a>
+<header class="page-heading">
+    <p class="eyebrow">SUẤT DIỄN VÀ SƠ ĐỒ GHẾ</p>
+    <h1>@ViewData["Title"]</h1>
+    <p class="mb-0">@ViewData["EventTitle"]</p>
+</header>
+
+<form asp-action="Save" asp-route-eventId="@Model.EventId" method="post" class="form-panel editor-panel">
+    <input asp-for="Id" type="hidden" />
+    <span asp-validation-for="Id" class="text-danger"></span>
+    <div asp-validation-summary="ModelOnly" class="validation-summary text-danger" role="alert"></div>
+
+    <fieldset>
+        <legend class="h5">Lịch diễn</legend>
+        <div class="editor-grid mb-3">
+            <div>
+                <label asp-for="StartsLocal" class="form-label"></label>
+                <input asp-for="StartsLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                <span asp-validation-for="StartsLocal" class="text-danger"></span>
+            </div>
+            <div>
+                <label asp-for="SalesCloseLocal" class="form-label"></label>
+                <input asp-for="SalesCloseLocal" type="datetime-local" asp-format="{0:yyyy-MM-ddTHH:mm}" class="form-control" />
+                <span asp-validation-for="SalesCloseLocal" class="text-danger"></span>
+            </div>
+        </div>
+        <p class="form-text">Giờ đóng bán phải ở tương lai và không sau giờ bắt đầu. Cả hai dùng giờ Việt Nam (UTC+7).</p>
+    </fieldset>
+
+    <fieldset class="mt-3">
+        <legend class="h5">Địa điểm</legend>
+        @if (fixedVenue is not null)
+        {
+            <p>@fixedVenue <span class="muted">· Cố định theo suất diễn</span></p>
+        }
+        else
+        {
+            <div class="mb-3">
+                <label asp-for="VenueId" class="form-label"></label>
+                <select asp-for="VenueId" class="form-select">
+                    <option value="">Tạo địa điểm mới</option>
+                    @foreach (var venue in venues)
+                    {
+                        <option value="@venue.Id">@venue.Name · @venue.Address</option>
+                    }
+                </select>
+                <span asp-validation-for="VenueId" class="text-danger"></span>
+            </div>
+            <div class="editor-grid mb-3">
+                <div>
+                    <label asp-for="VenueName" class="form-label"></label>
+                    <input asp-for="VenueName" class="form-control" maxlength="160" />
+                    <span asp-validation-for="VenueName" class="text-danger"></span>
+                </div>
+                <div>
+                    <label asp-for="VenueAddress" class="form-label"></label>
+                    <input asp-for="VenueAddress" class="form-control" maxlength="300" />
+                    <span asp-validation-for="VenueAddress" class="text-danger"></span>
+                </div>
+            </div>
+        }
+    </fieldset>
+
+    <div class="my-3">
+        <label asp-for="SeatsJson" class="form-label"></label>
+        <textarea asp-for="SeatsJson" class="form-control code-input" rows="8" maxlength="60000"
+                  spellcheck="false" autocapitalize="off" aria-describedby="seat-json-help"></textarea>
+        <span asp-validation-for="SeatsJson" class="text-danger"></span>
+        <p id="seat-json-help" class="form-text mb-0">
+            Nhập 1–300 ghế. Mỗi ghế có <code>label</code> (chữ hoa, số hoặc gạch nối), <code>row</code>,
+            <code>column</code> và <code>price</code> (số nguyên VND, từ 0).
+            Với địa điểm có sẵn, mã và tọa độ phải khớp sơ đồ gốc; <code>seatId</code> không bắt buộc.
+        </p>
+    </div>
+    <button type="submit" class="btn btn-dark">Lưu suất diễn</button>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

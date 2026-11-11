@@ -29,9 +29,14 @@ Các đợt nối tiếp trên `feat/phase0-foundation`, bắt đầu từ main.
 
 Review đợt 3 theo draft PR Phase 0 dành cho thành viên B. Ghi nhận review thực tế trong [sổ đóng góp](TEAM_CONTRIBUTIONS.md).
 
-## Phạm vi sau Phase 0
+## Bàn giao Phase 1
 
-- Phase 1 dự kiến hoàn thiện UI Identity, phân quyền và Admin CRUD, bao gồm kiểm tra quyền và quy tắc publish.
+Phase 1 có form tài khoản tiếng Việt, phân quyền User/Admin và luồng quản trị từ bản nháp đến công bố và lưu trữ. Catalog công khai lọc lịch và giá theo giờ đóng bán. Tìm kiếm tiếng Việt không phân biệt hoa thường trên PostgreSQL 17 dùng locale `C`.
+
+Bản Phase 1 đạt 42/42 xUnit và 11/11 nhóm HTTP smoke trong lần chạy local với PostgreSQL và Kestrel. Workflow CI chạy thêm smoke quản trị qua Docker Compose. [Kết quả và cách kiểm tra lại](PHASE1_QA.md).
+
+## Phạm vi tiếp theo
+
 - Phase 2 dự kiến bổ sung schema booking, khóa inventory, giữ ghế tối đa 5 phút, sơ đồ ghế và polling 4 giây.
 - Phase 3 dự kiến xác nhận đặt vé giả lập, idempotency, QR và lịch sử vé. Stress Lab và kiểm chứng triển khai nằm trong kế hoạch các phase sau.
 - Nền tảng và thiết kế booking. [ADR-001](adr/001-stack-and-architecture.md) và [ADR-002](adr/002-seat-concurrency.md).

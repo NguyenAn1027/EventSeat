@@ -1,0 +1,50 @@
+@model EventSeat.Web.Modules.Administration.EventInput
+@{
+    var id = (Guid?)ViewData["Id"];
+    ViewData["Title"] = id.HasValue ? "Sửa thông tin sự kiện" : "Tạo sự kiện nháp";
+}
+
+@if (id.HasValue)
+{
+    <a class="back-link" asp-action="Details" asp-route-id="@id">← Về chi tiết quản trị</a>
+}
+else
+{
+    <a class="back-link" asp-action="Index">← Về danh sách quản trị</a>
+}
+
+<header class="page-heading">
+    <p class="eyebrow">QUẢN TRỊ EVENTSEAT</p>
+    <h1>@ViewData["Title"]</h1>
+    <p class="mb-0">@(id.HasValue ? "Cập nhật thông tin hiển thị trong danh mục." : "Sự kiện chỉ hiện trong danh mục sau khi bạn công bố.")</p>
+</header>
+
+<form asp-route="@(id.HasValue ? "AdminEventEdit" : "AdminEventCreate")" asp-route-id="@id" method="post" class="form-panel editor-panel">
+    <div asp-validation-summary="ModelOnly" class="validation-summary text-danger" role="alert"></div>
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label>
+        <input asp-for="Title" class="form-control" maxlength="160" />
+        <span asp-validation-for="Title" class="text-danger"></span>
+    </div>
+    <div class="editor-grid mb-3">
+        <div>
+            <label asp-for="Slug" class="form-label"></label>
+            <input asp-for="Slug" class="form-control" maxlength="160" spellcheck="false" aria-describedby="slug-help" />
+            <p class="form-text" id="slug-help">Mã duy nhất, ví dụ: <code>dem-nhac-acoustic</code>.</p>
+            <span asp-validation-for="Slug" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="Category" class="form-label"></label>
+            <input asp-for="Category" class="form-control" maxlength="60" placeholder="Ví dụ: Âm nhạc" />
+            <span asp-validation-for="Category" class="text-danger"></span>
+        </div>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control" rows="5" maxlength="4000"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+    <button type="submit" class="btn btn-dark">@(id.HasValue ? "Lưu thay đổi" : "Lưu bản nháp")</button>
+</form>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

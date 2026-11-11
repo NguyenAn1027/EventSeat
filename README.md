@@ -149,9 +149,9 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 ## 10. Trạng thái dự án
 
-**Phase 0** đã có MVC, ASP.NET Core Identity với giao diện mặc định, catalog đọc PostgreSQL, hai migration và seed demo. Các chức năng giữ ghế, đặt vé, QR và Admin CRUD ở phần trên thuộc mục tiêu MVP. [Trạng thái bàn giao](docs/PROJECT_STATE.md) · [Kết quả kiểm thử](docs/TEST_RESULTS.md).
+**Phase 0** đã có MVC, ASP.NET Core Identity với giao diện mặc định, catalog đọc PostgreSQL, hai migration và seed demo. Các chức năng giữ ghế, đặt vé và QR ở phần trên thuộc mục tiêu MVP. [Trạng thái bàn giao](docs/PROJECT_STATE.md) · [Kết quả kiểm thử](docs/TEST_RESULTS.md).
 
-**Phase 1** bổ sung đăng ký, đăng nhập, đăng xuất tiếng Việt và phân quyền Admin. Xem [tài liệu tài khoản và phân quyền](docs/PHASE1_AUTH.md) để biết cách chạy kiểm thử.
+**Phase 1** bổ sung đăng ký, đăng nhập, đăng xuất tiếng Việt, phân quyền Admin và quản trị sự kiện. Admin có thể tạo bản nháp, thêm suất và ghế, rồi công bố hoặc lưu trữ sự kiện. Danh mục công khai chỉ hiển thị lịch và giá của suất còn mở bán. [Kiểm thử Phase 1](docs/PHASE1_QA.md) · [Tài khoản và phân quyền](docs/PHASE1_AUTH.md).
 
 ## 11. Chạy ứng dụng
 
@@ -201,6 +201,13 @@ dotnet run --project src/EventSeat.Web --no-launch-profile -- --urls http://127.
 
 Lệnh `--initialize-database` chạy migration và seed trong Development hoặc Testing. Khi nâng cấp database Phase 0 ban đầu, chạy lại lệnh trên database hiện có để `EnforceInventoryVenue` điền `VenueId` và áp dụng hai khóa ngoại ghép. Nếu migration báo dữ liệu cũ lệch địa điểm, kiểm tra dữ liệu đã rollback và sửa dữ liệu trước khi thử lại. [Rà soát Phase 0](docs/PHASE0_REVIEW.md).
 
+### Demo quản trị Phase 1
+
+1. Đăng nhập bằng admin demo và tạo sự kiện **Nháp** trong **Quản trị sự kiện**.
+2. Thêm suất diễn với thời gian Việt Nam, địa điểm và sơ đồ ghế JSON. Ví dụ `[{"label":"A1","row":1,"column":1,"price":175000}]`. Mã và tọa độ ghế phải khớp sơ đồ gốc nếu chọn địa điểm có sẵn.
+3. Chọn **Công bố**. Mỗi suất cần 1–300 ghế hợp lệ và giờ đóng bán còn ở tương lai. Khi đã công bố, admin vẫn sửa được thông tin sự kiện. Lịch, địa điểm, ghế và giá đã khóa.
+4. Đăng xuất, tìm sự kiện theo tên hoặc thể loại rồi mở chi tiết. Bản nháp và sự kiện đã lưu trữ được ẩn khỏi danh mục.
+
 ### HTTP smoke
 
 Chạy khi app đã báo `ready` trên database demo. Mỗi lần chạy tạo một user demo và in kết quả JSON. Dùng cổng 8080 với Compose hoặc 5080 với CLI.
@@ -210,6 +217,12 @@ python tests/smoke_http.py http://127.0.0.1:8080
 ```
 
 Smoke kiểm tra health, trang chủ và CSS, catalog và tìm kiếm, detail của sự kiện Published, Draft trả 404, đăng ký/đăng xuất/đăng nhập qua cookie và logout thiếu antiforgery trả 400. [Kịch bản demo trên trình duyệt](docs/DEMO_SCRIPT.md).
+
+Để kiểm tra luồng quản trị, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau.
+
+```sh
+python tests/smoke_phase1_http.py http://127.0.0.1:8080
+```
 
 ### Release và xUnit
 
@@ -225,7 +238,7 @@ dotnet test tests/EventSeat.Tests --no-build -c Release --logger trx --results-d
 
 Trong Bash, đặt hai biến với `export ConnectionStrings__DefaultConnection='...'` và `export EVENTSEAT_TEST_ADMIN_CONNECTION="$ConnectionStrings__DefaultConnection"`, rồi chạy cùng các lệnh `dotnet`. Giữ thông tin kết nối dev/test trong môi trường local hoặc user secrets.
 
-Workflow Phase 0 CI chạy khi push lên nhánh bàn giao hoặc `main`, và khi có pull request vào `main`. Job xUnit xuất TRX. Job Docker chạy HTTP smoke và kiểm tra tài khoản đã tạo còn trong PostgreSQL sau `docker compose down` rồi `up`. [Workflow](.github/workflows/ci.yml) · [Các lần chạy](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml).
+Workflow EventSeat CI chạy khi push lên `main` hoặc nhánh bàn giao Phase 0, và khi có pull request vào `main`. Job xUnit dùng PostgreSQL 17 với locale `C` và xuất TRX. Job Docker chạy hai bộ HTTP smoke, gồm luồng quản trị Phase 1, rồi kiểm tra tài khoản smoke vẫn còn sau khi tạo lại container. [Workflow](.github/workflows/ci.yml) · [Các lần chạy](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml).
 
 ---
 
