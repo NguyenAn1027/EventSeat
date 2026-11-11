@@ -1,0 +1,11 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Không thể xử lý yêu cầu";
+}
+<h1>Không thể xử lý yêu cầu</h1>
+<p>Vui lòng thử lại sau. Nếu lỗi tiếp diễn, gửi mã yêu cầu bên dưới cho nhóm hỗ trợ.</p>
+@if (Model.ShowRequestId)
+{
+    <p><strong>Mã yêu cầu:</strong> <code>@Model.RequestId</code></p>
+}
+<a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang chủ</a>

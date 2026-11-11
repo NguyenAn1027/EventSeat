@@ -1,0 +1,11 @@
+@model EventSeat.Web.Modules.Catalog.EventListPage
+@using EventSeat.Web.Modules.Catalog
+@if (Model.Items.Count == 0) { <div class="empty-state"><h2>Chưa tìm thấy sự kiện phù hợp</h2><p>Thử từ khóa khác hoặc chọn tất cả thể loại.</p></div> }
+else {
+<div class="event-grid">@foreach (var item in Model.Items) {
+<article class="event-card"><div class="event-art @(item.Category == "Âm nhạc" ? "art-music" : "art-tech")" aria-hidden="true"><span>@(item.Category == "Âm nhạc" ? "LIVE / MUSIC" : "IDEAS / TOMORROW")</span><strong>@(item.Category == "Âm nhạc" ? "Feel the rhythm." : "Think forward.")</strong><span>EVENTSEAT EXPERIENCE</span></div><div class="event-card-body"><span class="category-tag">@item.Category</span><h2><a asp-controller="Events" asp-action="Details" asp-route-id="@item.Id">@item.Title</a></h2><p>@(item.StartsAt is DateTime start ? VietnamTime.Format(start) + " (UTC+7)" : "Lịch diễn sẽ được cập nhật")</p><div class="card-bottom"><strong>@(item.FromPrice is decimal price ? "Từ " + price.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " ₫" : "Giá sẽ được cập nhật")</strong><span aria-hidden="true">↗</span></div></div></article>
+}</div> }
+<nav class="d-flex gap-3 mt-4" aria-label="Phân trang">
+@if (Model.Page > 1) { <a asp-action="Index" asp-route-q="@Model.Query" asp-route-category="@Model.Category" asp-route-page="@(Model.Page-1)">Trang trước</a> }
+@if (Model.HasNext) { <a asp-action="Index" asp-route-q="@Model.Query" asp-route-category="@Model.Category" asp-route-page="@(Model.Page+1)">Trang tiếp</a> }
+</nav>

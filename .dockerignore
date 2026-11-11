@@ -1,0 +1,13 @@
+**/bin
+**/obj
+**/secrets.json
+**/appsettings.Local.json
+**/appsettings.Development.local.json
+.git
+.env
+.env.*
+.local
+.tools
+docs
+tests
+TestResults

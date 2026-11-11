@@ -149,13 +149,81 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 ## 10. Trạng thái dự án
 
-**Current Status: Planning / Initial Setup**
+**Phase 0** đã có MVC, ASP.NET Core Identity với giao diện mặc định, catalog đọc PostgreSQL, hai migration và seed demo. Các chức năng giữ ghế, đặt vé, QR và Admin CRUD ở phần trên thuộc mục tiêu MVP. [Trạng thái bàn giao](docs/PROJECT_STATE.md) · [Kết quả kiểm thử](docs/TEST_RESULTS.md).
 
-Dự án đang trong giai đoạn phân tích yêu cầu và thiết lập môi trường phát triển.
+## 11. Chạy Phase 0
 
-Các chức năng được liệt kê trong README là **mục tiêu triển khai**, chưa phải những chức năng đã hoàn thành.
+Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke dùng Python 3 và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
 
-Hướng dẫn cài đặt, chạy ứng dụng và đường dẫn demo sẽ được cập nhật sau khi có phiên bản chạy được.
+### Docker Compose
+
+1. Sao chép `.env.example` thành `.env` và đặt `POSTGRES_PASSWORD`. Để tạo admin demo, điền cả `SEED_ADMIN_EMAIL` và `SEED_ADMIN_PASSWORD` với mật khẩu ít nhất 10 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+2. Khởi động môi trường Development.
+
+   ```sh
+   docker compose config --quiet
+   docker compose up --build --detach
+   docker compose ps --all
+   ```
+
+3. Khi `init` thoát với mã 0, mở `http://127.0.0.1:8080/health/ready` để kiểm tra trạng thái `ready`, rồi mở `http://127.0.0.1:8080`. Nếu init lỗi, xem `docker compose logs db init`.
+
+Compose đợi PostgreSQL sẵn sàng, chạy migration và seed qua `init`, rồi mở web ở cổng loopback 8080. `docker compose down` dừng môi trường và giữ dữ liệu trong volume `postgres_data`. Đặt giá trị `.env` trong dấu nháy đơn nếu cần giữ nguyên dấu `$` trong mật khẩu.
+
+### .NET CLI với PostgreSQL local
+
+Tạo database `eventseat_dev` trên PostgreSQL 17, với user có quyền tạo schema. Thay các giá trị mẫu bằng thông tin kết nối local.
+
+```sh
+dotnet restore EventSeat.slnx
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=127.0.0.1;Port=5432;Database=eventseat_dev;Username=YOUR_LOCAL_USER;Password=YOUR_LOCAL_PASSWORD" --project src/EventSeat.Web
+```
+
+Để tạo admin demo, cấu hình cả `Seed:AdminEmail` và `Seed:AdminPassword` bằng `dotnet user-secrets set` cho cùng project.
+
+PowerShell trên Windows
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = "Development"
+dotnet run --project src/EventSeat.Web --no-launch-profile -- --initialize-database
+dotnet run --project src/EventSeat.Web --no-launch-profile -- --urls http://127.0.0.1:5080
+```
+
+Bash
+
+```bash
+export ASPNETCORE_ENVIRONMENT=Development
+dotnet run --project src/EventSeat.Web --no-launch-profile -- --initialize-database
+dotnet run --project src/EventSeat.Web --no-launch-profile -- --urls http://127.0.0.1:5080
+```
+
+Lệnh `--initialize-database` chạy migration và seed trong Development hoặc Testing. Khi nâng cấp database Phase 0 ban đầu, chạy lại lệnh trên database hiện có để `EnforceInventoryVenue` điền `VenueId` và áp dụng hai khóa ngoại ghép. Nếu migration báo dữ liệu cũ lệch địa điểm, kiểm tra dữ liệu đã rollback và sửa dữ liệu trước khi thử lại. [Rà soát Phase 0](docs/PHASE0_REVIEW.md).
+
+### HTTP smoke
+
+Chạy khi app đã báo `ready` trên database demo. Mỗi lần chạy tạo một user demo và in kết quả JSON. Dùng cổng 8080 với Compose hoặc 5080 với CLI.
+
+```sh
+python tests/smoke_http.py http://127.0.0.1:8080
+```
+
+Smoke kiểm tra health, trang chủ và CSS, catalog và tìm kiếm, detail của sự kiện Published, Draft trả 404, đăng ký/đăng xuất/đăng nhập qua cookie và logout thiếu antiforgery trả 400. [Kịch bản demo trên trình duyệt](docs/DEMO_SCRIPT.md).
+
+### Release và xUnit
+
+Mở terminal riêng và dùng PostgreSQL kiểm thử có quyền `CREATEDB`. Ứng dụng đọc `ConnectionStrings__DefaultConnection` lúc khởi động. Fixture đọc `EVENTSEAT_TEST_ADMIN_CONNECTION` để tạo database `eventseat_test_<random>`, áp dụng migration, seed và dọn database đó khi hoàn tất.
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=5432;Database=postgres;Username=YOUR_TEST_USER;Password=YOUR_TEST_PASSWORD"
+$env:EVENTSEAT_TEST_ADMIN_CONNECTION = $env:ConnectionStrings__DefaultConnection
+dotnet restore EventSeat.slnx
+dotnet build EventSeat.slnx --no-restore -c Release
+dotnet test tests/EventSeat.Tests --no-build -c Release --logger trx --results-directory TestResults
+```
+
+Trong Bash, đặt hai biến với `export ConnectionStrings__DefaultConnection='...'` và `export EVENTSEAT_TEST_ADMIN_CONNECTION="$ConnectionStrings__DefaultConnection"`, rồi chạy cùng các lệnh `dotnet`. Giữ thông tin kết nối dev/test trong môi trường local hoặc user secrets.
+
+Workflow Phase 0 CI chạy khi push lên nhánh bàn giao hoặc `main`, và khi có pull request vào `main`. Job xUnit xuất TRX. Job Docker chạy HTTP smoke và kiểm tra tài khoản đã tạo còn trong PostgreSQL sau `docker compose down` rồi `up`. [Workflow](.github/workflows/ci.yml) · [Các lần chạy](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml).
 
 ---
 

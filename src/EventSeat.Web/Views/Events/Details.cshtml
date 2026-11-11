@@ -1,0 +1,6 @@
+@model EventSeat.Web.Modules.Catalog.Event
+@using EventSeat.Web.Modules.Catalog
+@{ ViewData["Title"] = Model.Title; }
+<a class="back-link" asp-action="Index">← Tất cả sự kiện</a><div class="detail-grid"><section><p class="eyebrow mt-4">@Model.Category</p><h1>@Model.Title</h1><p class="detail-description">@Model.Description</p><div class="detail-note"><strong>Hẹn gặp bạn tại sự kiện</strong><p>Thông tin dưới đây là dữ liệu minh họa. Chức năng đặt vé đang được phát triển.</p></div></section><section class="showtimes" aria-label="Suất diễn"><h2>Lịch diễn &amp; giá vé</h2>
+@foreach (var show in Model.Showtimes.OrderBy(s => s.StartsAt)) { <article class="showtime"><h3>@VietnamTime.Format(show.StartsAt) <small>(UTC+7)</small></h3><p>@show.Venue.Name<br />@show.Venue.Address</p><p><strong>@(show.Seats.Count > 0 ? "Từ " + show.Seats.Min(s => s.Price).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " ₫" : "Chưa có giá vé")</strong></p><p class="muted">@show.Seats.Count ghế trong sơ đồ · Chưa mở đặt vé</p></article> }
+</section></div>
