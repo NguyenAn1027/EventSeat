@@ -1,6 +1,8 @@
+using EventSeat.Web.Controllers;
 using EventSeat.Web.Data;
 using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Administration;
+using EventSeat.Web.Modules.Booking;
 using EventSeat.Web.Modules.Catalog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseConfiguration.GetConnectionString(builder.Configuration);
-builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0)));
+builder.Services.AddDbContextFactory<ApplicationDbContext>(
+    o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0)), ServiceLifetime.Scoped);
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
     o.SignIn.RequireConfirmedAccount = false; // MVP has no email delivery.
@@ -22,8 +25,14 @@ builder.Services.ConfigureApplicationCookie(o =>
 {
     o.Cookie.HttpOnly = true;
     o.LoginPath = "/Identity/Account/Login";
+    var redirectToLogin = o.Events.OnRedirectToLogin;
+    o.Events.OnRedirectToLogin = context => HoldErrorsAttribute.Matches(context.Request)
+        ? HoldErrorsAttribute.WriteAsync(context.HttpContext, 401, "AUTH_REQUIRED", "Bạn cần đăng nhập để giữ ghế.")
+        : redirectToLogin(context);
     o.Events.OnRedirectToAccessDenied = context =>
     {
+        if (HoldErrorsAttribute.Matches(context.Request))
+            return HoldErrorsAttribute.WriteAsync(context.HttpContext, 403, "USER_ROLE_REQUIRED", "Cần tài khoản có quyền User để giữ ghế.");
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync("Bạn không có quyền quản trị sự kiện.");
@@ -33,8 +42,10 @@ builder.Services.ConfigureApplicationCookie(o =>
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
+builder.Services.AddScoped<HoldService>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
 

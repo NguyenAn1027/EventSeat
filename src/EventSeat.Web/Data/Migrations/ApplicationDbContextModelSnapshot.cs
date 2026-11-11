@@ -22,6 +22,88 @@ namespace EventSeat.Web.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.HoldItem", b =>
+                {
+                    b.Property<Guid>("HoldId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ShowtimeSeatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("PriceSnapshot")
+                        .HasPrecision(12)
+                        .HasColumnType("numeric(12,0)");
+
+                    b.Property<Guid>("ShowtimeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("HoldId", "ShowtimeSeatId");
+
+                    b.HasIndex("ShowtimeId", "HoldId");
+
+                    b.HasIndex("ShowtimeId", "ShowtimeSeatId");
+
+                    b.ToTable("HoldItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_HoldItem_Price", "\"PriceSnapshot\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.IdempotencyRecord", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Operation")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid?>("ResultId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("UserId", "Operation", "Key");
+
+                    b.ToTable("IdempotencyRecords");
+                });
+
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.SeatHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ShowtimeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId", "ShowtimeId", "ExpiresAt");
+
+                    b.ToTable("SeatHolds", t =>
+                        {
+                            t.HasCheckConstraint("CK_SeatHold_Expiry", "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '5 minutes'");
+                        });
+                });
+
             modelBuilder.Entity("EventSeat.Web.Modules.Catalog.Event", b =>
                 {
                     b.Property<Guid>("Id")
@@ -133,6 +215,9 @@ namespace EventSeat.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ActiveHoldId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Column")
                         .HasColumnType("integer");
 
@@ -160,6 +245,8 @@ namespace EventSeat.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("SeatId", "VenueId");
+
+                    b.HasIndex("ShowtimeId", "ActiveHoldId");
 
                     b.HasIndex("ShowtimeId", "Label")
                         .IsUnique();
@@ -399,6 +486,51 @@ namespace EventSeat.Web.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.HoldItem", b =>
+                {
+                    b.HasOne("EventSeat.Web.Modules.Booking.SeatHold", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ShowtimeId", "HoldId")
+                        .HasPrincipalKey("ShowtimeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EventSeat.Web.Modules.Catalog.ShowtimeSeat", "ShowtimeSeat")
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId", "ShowtimeSeatId")
+                        .HasPrincipalKey("ShowtimeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ShowtimeSeat");
+                });
+
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.IdempotencyRecord", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.SeatHold", b =>
+                {
+                    b.HasOne("EventSeat.Web.Modules.Catalog.Showtime", "Showtime")
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Showtime");
+                });
+
             modelBuilder.Entity("EventSeat.Web.Modules.Catalog.Seat", b =>
                 {
                     b.HasOne("EventSeat.Web.Modules.Catalog.Venue", "Venue")
@@ -438,12 +570,20 @@ namespace EventSeat.Web.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EventSeat.Web.Modules.Booking.SeatHold", "ActiveHold")
+                        .WithMany()
+                        .HasForeignKey("ShowtimeId", "ActiveHoldId")
+                        .HasPrincipalKey("ShowtimeId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EventSeat.Web.Modules.Catalog.Showtime", "Showtime")
                         .WithMany("Seats")
                         .HasForeignKey("ShowtimeId", "VenueId")
                         .HasPrincipalKey("Id", "VenueId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("ActiveHold");
 
                     b.Navigation("Seat");
 
@@ -499,6 +639,11 @@ namespace EventSeat.Web.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EventSeat.Web.Modules.Booking.SeatHold", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("EventSeat.Web.Modules.Catalog.Event", b =>

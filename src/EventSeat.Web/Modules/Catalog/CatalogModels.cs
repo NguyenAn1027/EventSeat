@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EventSeat.Web.Modules.Booking;
 
 namespace EventSeat.Web.Modules.Catalog;
 
@@ -45,8 +46,7 @@ public sealed class Showtime
     public List<ShowtimeSeat> Seats { get; set; } = [];
 }
 
-// Phase 0 inventory: immutable snapshots when published.
-// Hold and ticket pointers are introduced by the future booking migration (ADR-002).
+// The layout and price snapshots become immutable when published.
 public sealed class ShowtimeSeat
 {
     public Guid Id { get; set; }
@@ -59,4 +59,6 @@ public sealed class ShowtimeSeat
     public int Row { get; set; }
     public int Column { get; set; }
     public decimal Price { get; set; }
+    public Guid? ActiveHoldId { get; set; }
+    public SeatHold? ActiveHold { get; set; }
 }

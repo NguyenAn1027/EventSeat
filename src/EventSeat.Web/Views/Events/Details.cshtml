@@ -1,9 +1,11 @@
 @model EventSeat.Web.Modules.Catalog.Event
 @using EventSeat.Web.Modules.Catalog
+@using EventSeat.Web.Modules.Accounts
 @using System.Globalization
 @{
     ViewData["Title"] = Model.Title;
     var currency = CultureInfo.GetCultureInfo("vi-VN");
+    var canHoldSeats = User.IsInRole(AccountRoles.User);
 }
 
 <a class="back-link" asp-action="Index">← Tất cả sự kiện</a>
@@ -12,9 +14,6 @@
         <p class="eyebrow mt-4">@Model.Category</p>
         <h1>@Model.Title</h1>
         <p class="detail-description">@Model.Description</p>
-        <div class="detail-note">
-            <p>Chức năng đặt vé đang được phát triển.</p>
-        </div>
     </section>
     <section class="showtimes" aria-label="Suất diễn">
         <h2>Lịch diễn &amp; giá vé</h2>
@@ -33,6 +32,7 @@
                 <button type="button" class="btn btn-outline-dark" aria-controls="seat-map"
                         aria-label="Xem sơ đồ ghế suất @showtimeLabel"
                         data-seat-map-url="@Url.Action("Get", "ShowtimeSeats", new { id = show.Id })"
+                        data-showtime-id="@show.Id"
                         data-showtime-label="@showtimeLabel" hidden>Xem sơ đồ ghế</button>
             </article>
         }
@@ -51,6 +51,30 @@
             <div class="seat-map-scroll" role="region" aria-label="Ghế theo hàng và cột" tabindex="0">
                 <ul id="seat-map-seats" class="seat-map-grid" role="list"></ul>
             </div>
+            @if (canHoldSeats)
+            {
+                <form id="seat-hold-form" class="seat-map-booking"
+                      action="@Url.Action("Create", "Holds")" method="post"
+                      data-current-url="@Url.Action("Current", "Holds")">
+                    @Html.AntiForgeryToken()
+                    <p id="seat-selection-summary">Chọn từ 1 đến 8 ghế. Giữ tối đa 5 phút.</p>
+                    <button id="seat-hold-submit" class="btn btn-lime" type="submit" disabled>Giữ ghế</button>
+                    <p id="seat-hold-message" class="seat-hold-message" role="status"></p>
+                </form>
+                <section id="current-holds" class="seat-map-booking" aria-labelledby="current-holds-heading" hidden>
+                    <h3 id="current-holds-heading">Ghế bạn đang giữ</h3>
+                    <label for="current-hold-choice" class="form-label">Lượt giữ ghế</label>
+                    <select id="current-hold-choice" class="form-select"></select>
+                    <p id="current-hold-summary"></p>
+                    <p id="current-hold-timer" class="seat-hold-timer" role="timer"></p>
+                </section>
+            }
+            else if (User.Identity?.IsAuthenticated != true)
+            {
+                <a id="seat-map-login" class="btn btn-outline-dark mt-3" asp-controller="Account" asp-action="Login">
+                    Đăng nhập để giữ ghế
+                </a>
+            }
         </div>
     </section>
 }

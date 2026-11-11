@@ -136,13 +136,17 @@ public sealed class AdminCatalogService(ApplicationDbContext db)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var item = await LockEvent(id, ct);
+        var showtimes = await db.Showtimes.FromSqlInterpolated($"""
+            SELECT * FROM "Showtimes" WHERE "EventId" = {id} ORDER BY "Id" FOR UPDATE
+            """).ToListAsync(ct);
         if (archive) item.Status = PublicationStatus.Archived;
         else if (item.Status != PublicationStatus.Published)
         {
             RequireDraft(item);
-            var shows = await db.Showtimes.Include(s => s.Seats).Where(s => s.EventId == id).ToListAsync(ct);
+            var seatCounts = await db.ShowtimeSeats.Where(s => s.Showtime.EventId == id)
+                .GroupBy(s => s.ShowtimeId).ToDictionaryAsync(group => group.Key, group => group.Count(), ct);
             var now = DateTime.UtcNow;
-            if (shows.Count == 0 || shows.Any(s => s.Seats.Count is < 1 or > 300 || s.SalesCloseAt <= now))
+            if (showtimes.Count == 0 || showtimes.Any(s => seatCounts.GetValueOrDefault(s.Id) is < 1 or > 300 || s.SalesCloseAt <= now))
                 throw new CatalogRuleException("Cần ít nhất một suất diễn. Mỗi suất phải chưa đóng bán và có 1–300 ghế hợp lệ trước khi công bố.");
             item.Status = PublicationStatus.Published;
         }

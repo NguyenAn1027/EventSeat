@@ -29,7 +29,12 @@ public sealed class MigrationIntegrationTests(DatabaseFixture fixture) : IClassF
             .Select(x => new { x.Id, x.ShowtimeId, x.SeatId, x.Label, x.Row, x.Column, x.Price }).ToListAsync();
         Assert.Equal(96, upgraded.Count);
         Assert.Equal(original, upgraded);
-        Assert.All(await db.ShowtimeSeats.AsNoTracking().ToListAsync(), row => Assert.Equal(DemoSeeder.VenueId, row.VenueId));
+        Assert.All(await db.ShowtimeSeats.AsNoTracking().ToListAsync(), row =>
+        {
+            Assert.Equal(DemoSeeder.VenueId, row.VenueId);
+            Assert.Null(row.ActiveHoldId);
+        });
+        Assert.Empty(await db.SeatHolds.ToListAsync());
         Assert.Equal(HttpStatusCode.OK, (await fixture.Factory.CreateClient().GetAsync("/health/ready")).StatusCode);
     }
 

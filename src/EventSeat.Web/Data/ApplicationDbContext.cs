@@ -1,4 +1,6 @@
+using EventSeat.Web.Modules.Booking;
 using EventSeat.Web.Modules.Catalog;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +14,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Seat> Seats => Set<Seat>();
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<ShowtimeSeat> ShowtimeSeats => Set<ShowtimeSeat>();
+    public DbSet<SeatHold> SeatHolds => Set<SeatHold>();
+    public DbSet<HoldItem> HoldItems => Set<HoldItem>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     public static string NormalizeUnicode(string value) => throw new NotSupportedException();
     public static DateTime StatementTimestamp() => throw new NotSupportedException();
@@ -53,8 +58,38 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasIndex(x => new { x.ShowtimeId, x.SeatId }).IsUnique();
             e.HasIndex(x => new { x.ShowtimeId, x.Label }).IsUnique();
             e.HasIndex(x => new { x.ShowtimeId, x.Row, x.Column }).IsUnique();
+            e.HasOne(x => x.ActiveHold).WithMany()
+                .HasForeignKey(x => new { x.ShowtimeId, x.ActiveHoldId })
+                .HasPrincipalKey(x => new { x.ShowtimeId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.Price).HasPrecision(12, 0);
             e.ToTable(t => t.HasCheckConstraint("CK_Inventory_Values", "\"Price\" >= 0 AND \"Row\" > 0 AND \"Column\" > 0"));
+        });
+        b.Entity<SeatHold>(e =>
+        {
+            e.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Showtime).WithMany().HasForeignKey(x => x.ShowtimeId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.UserId, x.ShowtimeId, x.ExpiresAt });
+            e.HasIndex(x => x.ExpiresAt);
+            e.ToTable(t => t.HasCheckConstraint("CK_SeatHold_Expiry",
+                "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '5 minutes'"));
+        });
+        b.Entity<HoldItem>(e =>
+        {
+            e.HasKey(x => new { x.HoldId, x.ShowtimeSeatId });
+            e.HasOne<SeatHold>().WithMany(x => x.Items)
+                .HasForeignKey(x => new { x.ShowtimeId, x.HoldId })
+                .HasPrincipalKey(x => new { x.ShowtimeId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.ShowtimeSeat).WithMany()
+                .HasForeignKey(x => new { x.ShowtimeId, x.ShowtimeSeatId })
+                .HasPrincipalKey(x => new { x.ShowtimeId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.PriceSnapshot).HasPrecision(12, 0);
+            e.ToTable(t => t.HasCheckConstraint("CK_HoldItem_Price", "\"PriceSnapshot\" >= 0"));
+        });
+        b.Entity<IdempotencyRecord>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.Operation, x.Key });
+            e.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.Operation).HasMaxLength(32);
         });
     }
 }
