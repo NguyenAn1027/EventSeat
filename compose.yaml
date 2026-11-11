@@ -1,0 +1,42 @@
+x-app-environment: &app-environment
+  ASPNETCORE_ENVIRONMENT: Development
+  Database__Host: db
+  Database__Name: eventseat
+  Database__Username: eventseat
+  Database__Password: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: eventseat
+      POSTGRES_USER: eventseat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "eventseat", "-d", "eventseat"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  init:
+    build: .
+    command: ["--initialize-database"]
+    environment:
+      <<: *app-environment
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment: *app-environment
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:

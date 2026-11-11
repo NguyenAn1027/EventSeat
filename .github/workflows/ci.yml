@@ -1,0 +1,100 @@
+name: Phase 0 CI
+
+on:
+  push:
+    branches: [main, feat/phase0-foundation]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Release build and PostgreSQL tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: eventseat
+          POSTGRES_PASSWORD: ci-only-ephemeral-password
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U eventseat -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Program reads the first setting during startup. The fixture reads the second to create test databases.
+      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=postgres;Username=eventseat;Password=ci-only-ephemeral-password
+      EVENTSEAT_TEST_ADMIN_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=eventseat;Password=ci-only-ephemeral-password
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore EventSeat.slnx
+      - name: Build Release
+        run: dotnet build EventSeat.slnx --no-restore -c Release
+      - name: Run xUnit on PostgreSQL
+        run: dotnet test tests/EventSeat.Tests --no-build -c Release --logger "trx;LogFileName=phase0.trx" --results-directory "$PWD/TestResults"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: xunit-results
+          path: TestResults/*.trx
+
+  docker:
+    name: Docker Compose and HTTP smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMPOSE_PROJECT_NAME: eventseat-ci
+      POSTGRES_PASSWORD: 'ci-only;compose="password"'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate and start Compose
+        run: |
+          docker compose config --quiet
+          docker compose up --build --detach
+      - name: Run HTTP smoke against Kestrel
+        run: |
+          mkdir -p TestResults
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-connrefused --max-time 5 http://127.0.0.1:8080/health/ready
+          python3 tests/smoke_http.py http://127.0.0.1:8080 | tee TestResults/docker-http-smoke.json
+      - name: Verify PostgreSQL data after recreating containers
+        run: |
+          smoke_account_id() {
+            docker compose exec -T db psql -U eventseat -d eventseat -v ON_ERROR_STOP=1 -Atc 'SELECT "Id" FROM "AspNetUsers"'
+          }
+          account_id="$(smoke_account_id)"
+          test -n "$account_id"
+          docker compose down
+          docker compose up --detach --no-build
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-connrefused --max-time 5 http://127.0.0.1:8080/health/ready
+          persisted_account_id="$(smoke_account_id)"
+          test "$persisted_account_id" = "$account_id"
+          echo 'Smoke account survived Compose down/up.' | tee TestResults/docker-persistence.txt
+      - name: Capture Compose diagnostics
+        if: failure()
+        run: |
+          mkdir -p TestResults
+          docker compose ps --all | tee TestResults/compose-ps.txt
+          docker compose logs --no-color | tee TestResults/compose.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: docker-results
+          path: TestResults/
+      - name: Remove CI containers and volume
+        if: always()
+        run: docker compose down --volumes

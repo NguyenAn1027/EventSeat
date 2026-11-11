@@ -6,13 +6,14 @@ Cập nhật 11/11/2026. [Bản mô tả đồ án của nhóm](Mo_ta_do_an_SE34
 
 - MVC/Razor với Home, danh sách và chi tiết sự kiện đã Published, tìm kiếm bằng Fetch và catalog đọc PostgreSQL.
 - ASP.NET Core Identity với UI mặc định, migrations `InitialCatalogAndIdentity` và `EnforceInventoryVenue`, seed dữ liệu demo. Migration thứ hai bổ sung ràng buộc cùng địa điểm cho inventory và nâng cấp dữ liệu hiện có.
-- Bộ test xUnit, HTTP smoke, Dockerfile/Compose và cấu hình GitHub Actions có trong ZIP bàn giao.
+- Bộ test xUnit, HTTP smoke, Dockerfile/Compose và workflow GitHub Actions có hướng dẫn tái chạy trong [README](../README.md).
 
 | Môi trường | Kết quả |
 |---|---|
 | Rà soát ZIP ngày 11/11/2026 | Build Debug thành công với 0 warning và 0 error. 23/23 test xUnit đạt trên PostgreSQL 17. HTTP smoke đạt và publish Release thành công |
-| GitHub Actions | Chưa có kết quả tại đợt tài liệu. Báo cáo riêng theo commit và workflow khi chạy |
-| Kiểm chứng còn lại | Browser/mobile, chạy Docker Compose và deploy trên môi trường đích |
+| Mốc đợt 2 | Build Release với 0 cảnh báo, 0 lỗi và 23/23 xUnit trên PostgreSQL 17.11. [Commit e35733c](https://github.com/NguyenAn1027/EventSeat/commit/e35733cc1d9224ca5ff3afa816aa683a5c9aa6ab) |
+| Đợt 3 | [Bằng chứng local và cách xem kết quả Docker/CI](TEST_RESULTS.md) |
+| Kiểm chứng tiếp theo | Browser desktop/mobile và triển khai trên môi trường đích |
 
 Bộ test đã chạy bao phủ foundation, catalog, cấu hình, bảo mật cơ bản, thời gian và nâng cấp migration. Kiểm thử đồng thời cho booking thuộc giai đoạn sau.
 
@@ -26,7 +27,7 @@ Các đợt nối tiếp trên `feat/phase0-foundation`, bắt đầu từ main.
 | 2 | Nền tảng MVC, Identity, catalog, hai migrations và seed. Đưa project xUnit cùng solution vì `EventSeat.slnx` tham chiếu project này |
 | 3 | Smoke test HTTP, Docker/CI, hướng dẫn chạy, báo cáo rà soát và bằng chứng kiểm thử. Đưa bộ hướng dẫn demo/vấn đáp cùng tài liệu chạy |
 
-Sau đợt 3, mở một PR Phase 0 để thành viên B review. Cập nhật bằng chứng theo lịch sử commit và review thực tế. [Sổ đóng góp](TEAM_CONTRIBUTIONS.md).
+Review đợt 3 theo draft PR Phase 0 dành cho thành viên B. Ghi nhận review thực tế trong [sổ đóng góp](TEAM_CONTRIBUTIONS.md).
 
 ## Phạm vi sau Phase 0
 
