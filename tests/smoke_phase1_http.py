@@ -139,6 +139,7 @@ def main():
 
     form, _ = request(admin, base, admin_path + "/showtimes/create", 200)
     show_id = HiddenInputs(form).fields["Id"]
+    seat_map_path = f"/api/showtimes/{show_id}/seats"
     start = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))) + datetime.timedelta(days=30)
     close = start - datetime.timedelta(hours=1)
     fields = dict(Id=show_id, StartsLocal=start.strftime("%Y-%m-%dT%H:%M"),
@@ -151,6 +152,7 @@ def main():
     draft, _ = request(admin, base, admin_path, 200)
     require("2 ghế" in draft and "175.000" in draft, "showtime inventory did not render")
     request(guest, base, public_path, 404)
+    request(guest, base, seat_map_path, 404)
     checks.append("Admin cannot save invalid pricing; a valid Draft showtime has two seats and a price")
 
     post(admin, base, admin_path + "/publish", 302, draft)
@@ -163,6 +165,16 @@ def main():
             "public details did not show Vietnam time, venue and price")
     checks.append("Published event is visible in catalog, Fetch partial and public detail")
 
+    require(f'data-seat-map-url="{seat_map_path}"' in public, "public detail is missing the seat map button")
+    body, _ = request(guest, base, seat_map_path, 200)
+    seat_map = json.loads(body)
+    seats = seat_map["seats"]
+    require(seat_map["serverNow"].endswith("Z"), "seat map did not return a UTC server timestamp")
+    require(len({uuid.UUID(seat["id"]) for seat in seats}) == 2, "seat map did not return distinct inventory IDs")
+    require([(seat["label"], seat["row"], seat["column"], seat["price"], seat["status"]) for seat in seats] ==
+            [("A1", 1, 1, 175000, "Available"), ("A2", 1, 2, 250000, "Available")],
+            "seat map did not return the configured labels, positions, prices and status")
+
     details, _ = request(admin, base, admin_path, 200)
     require("status-published" in details and "Thêm suất diễn" not in details, "published Admin controls are wrong")
     request(admin, base, admin_path + f"/showtimes/{show_id}/edit", 409)
@@ -174,8 +186,10 @@ def main():
     require(event["Title"] in request(guest, base, public_path, 200)[0], "public metadata did not update")
     post(admin, base, admin_path + "/archive", 302, details)
     request(guest, base, public_path, 404)
+    request(guest, base, seat_map_path, 404)
     post(admin, base, admin_path + "/publish", 409, details)
     checks.append("Published structure cannot change; metadata can; Archive hides the event")
+    checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")
     print(json.dumps({"origin": base, "passed": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
 
 

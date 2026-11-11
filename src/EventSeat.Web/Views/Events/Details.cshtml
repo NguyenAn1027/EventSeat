@@ -24,12 +24,40 @@
         }
         @foreach (var show in Model.Showtimes.OrderBy(s => s.StartsAt))
         {
+            var showtimeLabel = $"{VietnamTime.Format(show.StartsAt)} (UTC+7) · {show.Venue.Name}";
             <article class="showtime">
                 <h3>@VietnamTime.Format(show.StartsAt) <small>(UTC+7)</small></h3>
                 <p>@show.Venue.Name<br />@show.Venue.Address</p>
                 <p><strong>@(show.Seats.Count > 0 ? "Từ " + show.Seats.Min(s => s.Price).ToString("N0", currency) + " ₫" : "Chưa có giá vé")</strong></p>
                 <p class="muted">@show.Seats.Count ghế trong sơ đồ</p>
+                <button type="button" class="btn btn-outline-dark" aria-controls="seat-map"
+                        aria-label="Xem sơ đồ ghế suất @showtimeLabel"
+                        data-seat-map-url="@Url.Action("Get", "ShowtimeSeats", new { id = show.Id })"
+                        data-showtime-label="@showtimeLabel" hidden>Xem sơ đồ ghế</button>
             </article>
         }
     </section>
 </div>
+
+@if (Model.Showtimes.Count > 0)
+{
+    <section id="seat-map" class="seat-map-panel" aria-labelledby="seat-map-heading" hidden>
+        <h2 id="seat-map-heading" tabindex="-1">Sơ đồ ghế</h2>
+        <p id="seat-map-showtime" class="muted"></p>
+        <p id="seat-map-status" class="seat-map-status" role="status"></p>
+        <button id="seat-map-retry" type="button" class="btn btn-outline-dark" hidden>Thử lại</button>
+        <div id="seat-map-content" hidden>
+            <p class="seat-map-stage">Sân khấu</p>
+            <div class="seat-map-scroll" role="region" aria-label="Ghế theo hàng và cột" tabindex="0">
+                <ul id="seat-map-seats" class="seat-map-grid" role="list"></ul>
+            </div>
+        </div>
+    </section>
+}
+
+@section Scripts {
+    @if (Model.Showtimes.Count > 0)
+    {
+        <script src="~/js/seat-map.js" asp-append-version="true" defer></script>
+    }
+}
