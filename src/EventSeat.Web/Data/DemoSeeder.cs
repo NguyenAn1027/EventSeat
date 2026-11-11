@@ -1,3 +1,4 @@
+using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Catalog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -51,7 +52,7 @@ public static class DemoSeeder
         }
         await db.SaveChangesAsync();
         var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var role in new[] { "User", "Admin" })
+        foreach (var role in new[] { AccountRoles.User, AccountRoles.Admin })
             if (!await roles.RoleExistsAsync(role)) Check(await roles.CreateAsync(new IdentityRole(role)));
         if (!string.IsNullOrWhiteSpace(password) && !string.IsNullOrWhiteSpace(email))
         {
@@ -61,8 +62,12 @@ public static class DemoSeeder
             {
                 user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
                 Check(await users.CreateAsync(user, password));
+                Check(await users.AddToRoleAsync(user, AccountRoles.Admin));
             }
-            if (!await users.IsInRoleAsync(user, "Admin")) Check(await users.AddToRoleAsync(user, "Admin"));
+            else if (!await users.IsInRoleAsync(user, AccountRoles.Admin))
+            {
+                throw new InvalidOperationException("Seed:AdminEmail already belongs to a non-admin account. Configure a dedicated demo admin email.");
+            }
         }
         await tx.CommitAsync();
     }

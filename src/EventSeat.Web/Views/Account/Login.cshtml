@@ -1,0 +1,35 @@
+@model EventSeat.Web.Modules.Accounts.LoginInput
+@{
+    ViewData["Title"] = "Đăng nhập";
+    ViewData.TemplateInfo.HtmlFieldPrefix = "Input";
+    var returnUrl = (string?)ViewData["ReturnUrl"];
+}
+
+<section class="form-panel auth-panel" aria-labelledby="login-heading">
+    <p class="eyebrow">TÀI KHOẢN EVENTSEAT</p>
+    <h1 id="login-heading">Đăng nhập</h1>
+    <p class="muted">Dùng email và mật khẩu bạn đã đăng ký.</p>
+    <form asp-controller="Account" asp-action="Login" method="post">
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary text-danger" role="alert"></div>
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="username" aria-describedby="login-email-error" />
+            <span asp-validation-for="Email" id="login-email-error" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="current-password" aria-describedby="login-password-error" />
+            <span asp-validation-for="Password" id="login-password-error" class="text-danger"></span>
+        </div>
+        <div class="form-check mb-3">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label"></label>
+        </div>
+        <button class="btn btn-dark w-100" type="submit">Đăng nhập</button>
+    </form>
+    <p class="mt-3 mb-0">Chưa có tài khoản? <a class="text-link" asp-controller="Account" asp-action="Register" asp-route-returnUrl="@returnUrl">Đăng ký</a></p>
+    <p class="muted mt-2 mb-0">Bản demo chưa hỗ trợ đặt lại mật khẩu qua email.</p>
+</section>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }
