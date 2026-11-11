@@ -1,0 +1,7 @@
+@model EventSeat.Web.Modules.Catalog.EventListPage
+@{ ViewData["Title"] = "Khám phá sự kiện"; }
+<header class="page-heading"><p class="eyebrow">TÌM MỘT TRẢI NGHIỆM MỚI</p><h1>Sự kiện dành cho bạn.</h1><p>Những cuộc hẹn đáng mong đợi, ngay tại đây.</p></header>
+<form id="event-search" asp-controller="Events" asp-action="Index" method="get" class="search-bar"><div class="flex-grow-1"><label for="q" class="form-label">Bạn muốn tìm gì?</label><input id="q" name="q" maxlength="100" value="@Model.Query" class="form-control" placeholder="Tên sự kiện…" /></div><div><label for="category" class="form-label">Thể loại</label><select id="category" name="category" class="form-select"><option value="">Tất cả thể loại</option>
+@foreach (var category in new[] { "Âm nhạc", "Công nghệ" }) { <option value="@category" selected="@(Model.Category == category)">@category</option> }
+</select></div><button class="btn btn-dark" type="submit">Tìm sự kiện</button></form><p id="search-status" role="status" aria-live="polite" class="mt-3"></p><section id="event-results" aria-label="Kết quả sự kiện"><partial name="_EventCards" model="Model" /></section>
+@section Scripts { <script src="~/js/events.js" asp-append-version="true"></script> }
