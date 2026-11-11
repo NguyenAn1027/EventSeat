@@ -6,6 +6,8 @@ namespace EventSeat.Web.Modules.Catalog;
 public sealed record EventCard(Guid Id, string Title, string Category, DateTime? StartsAt, decimal? FromPrice);
 public sealed record EventListPage(IReadOnlyList<EventCard> Items, string Query, string Category, int Page, bool HasNext);
 public sealed record CatalogIndex(EventListPage Results, IReadOnlyList<string> Categories);
+public sealed record SeatMapEntry(Guid Id, string Label, int Row, int Column, decimal Price, string Status);
+public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Seats);
 
 public sealed class CatalogService(ApplicationDbContext db)
 {
@@ -49,4 +51,15 @@ public sealed class CatalogService(ApplicationDbContext db)
             .Include(e => e.Showtimes.Where(s => s.SalesCloseAt > now)).ThenInclude(s => s.Seats)
             .SingleOrDefaultAsync(e => e.Id == id && e.Status == PublicationStatus.Published, ct);
     }
+
+    public Task<SeatMap?> ReadSeatMapAsync(Guid showtimeId, CancellationToken ct) =>
+        db.Showtimes.AsNoTracking()
+            .Where(s => s.Id == showtimeId && s.Event.Status == PublicationStatus.Published
+                && s.SalesCloseAt > ApplicationDbContext.StatementTimestamp())
+            .Select(s => new SeatMap(
+                ApplicationDbContext.StatementTimestamp(),
+                s.Seats.OrderBy(seat => seat.Row).ThenBy(seat => seat.Column)
+                    .Select(seat => new SeatMapEntry(seat.Id, seat.Label, seat.Row, seat.Column, seat.Price, "Available"))
+                    .ToList()))
+            .SingleOrDefaultAsync(ct);
 }
