@@ -1,0 +1,47 @@
+@model IReadOnlyList<EventSeat.Web.Modules.Catalog.Event>
+@{
+    ViewData["Title"] = "Quản trị sự kiện";
+    var page = (int)(ViewData["Page"] ?? 1);
+}
+
+<header class="page-heading admin-heading">
+    <div>
+        <p class="eyebrow">QUẢN TRỊ EVENTSEAT</p>
+        <h1>Quản trị sự kiện</h1>
+        <p class="mb-0">Chuẩn bị suất diễn trước khi công bố vào danh mục.</p>
+    </div>
+    <a class="btn btn-dark" asp-action="Create">Tạo sự kiện</a>
+</header>
+
+@if (Model.Count == 0)
+{
+    <div class="empty-state"><p class="mb-0">Không có sự kiện ở trang này.</p></div>
+}
+else
+{
+    <ul class="admin-list list-unstyled">
+        @foreach (var item in Model)
+        {
+            <li class="admin-list-row">
+                <div class="admin-list-text">
+                    <h2 class="h5"><a class="text-link" asp-action="Details" asp-route-id="@item.Id">@item.Title</a></h2>
+                    <p class="muted mb-0">@item.Category · @item.Slug</p>
+                </div>
+                <partial name="_EventStatus" model="item.Status" />
+            </li>
+        }
+    </ul>
+}
+@if (page > 1 || ViewData["HasNext"] is true)
+{
+    <nav class="d-flex gap-3 mt-4" aria-label="Phân trang quản trị">
+        @if (page > 1)
+        {
+            <a class="text-link" asp-action="Index" asp-route-page="@(page - 1)">Trang trước</a>
+        }
+        @if (ViewData["HasNext"] is true)
+        {
+            <a class="text-link" asp-action="Index" asp-route-page="@(page + 1)">Trang tiếp</a>
+        }
+    </nav>
+}

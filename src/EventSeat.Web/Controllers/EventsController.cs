@@ -17,7 +17,8 @@ public sealed class EventsController(CatalogService catalog) : Controller
     public async Task<IActionResult> Index([FromQuery] EventSearch input, CancellationToken ct)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
-        return View(await catalog.SearchAsync(input.Q, input.Category, input.Page, ct));
+        var results = await catalog.SearchAsync(input.Q, input.Category, input.Page, ct);
+        return View(new CatalogIndex(results, await catalog.PublishedCategoriesAsync(ct)));
     }
 
     [HttpGet]

@@ -1,0 +1,11 @@
+@model EventSeat.Web.Modules.Catalog.PublicationStatus
+@using EventSeat.Web.Modules.Catalog
+@{
+    var label = Model switch
+    {
+        PublicationStatus.Published => "Đã công bố",
+        PublicationStatus.Archived => "Đã lưu trữ",
+        _ => "Nháp"
+    };
+}
+<span class="status-pill status-@Model.ToString().ToLowerInvariant()">@label</span>

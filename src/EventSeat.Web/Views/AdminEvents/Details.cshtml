@@ -1,0 +1,101 @@
+@model EventSeat.Web.Modules.Catalog.Event
+@using EventSeat.Web.Modules.Catalog
+@using System.Globalization
+@{
+    ViewData["Title"] = "Quản trị · " + Model.Title;
+    var draft = Model.Status == PublicationStatus.Draft;
+    var published = Model.Status == PublicationStatus.Published;
+    var currency = CultureInfo.GetCultureInfo("vi-VN");
+}
+<a class="back-link" asp-action="Index">← Về danh sách quản trị</a>
+<header class="page-heading">
+    <p class="eyebrow">CHI TIẾT QUẢN TRỊ</p>
+    <partial name="_EventStatus" model="Model.Status" />
+    <h1 class="mt-2">@Model.Title</h1>
+    <p class="mb-0">@Model.Category · @Model.Slug</p>
+</header>
+@if (ViewData["ActionError"] is string error)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}
+
+<div class="admin-detail-grid">
+    <section class="form-panel" aria-labelledby="showtime-heading">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <h2 id="showtime-heading" class="mb-0">Suất diễn</h2>
+            @if (draft)
+            {
+                <a class="btn btn-dark" asp-controller="AdminShowtimes" asp-action="Create" asp-route-eventId="@Model.Id">Thêm suất diễn</a>
+            }
+        </div>
+        @if (Model.Showtimes.Count == 0)
+        {
+            <p class="muted mb-0">Chưa có suất diễn.</p>
+        }
+        @foreach (var show in Model.Showtimes.OrderBy(s => s.StartsAt))
+        {
+            <article class="showtime">
+                <h3>@VietnamTime.Format(show.StartsAt) <small>(UTC+7)</small></h3>
+                <p class="mb-1">@show.Venue.Name · @show.Venue.Address</p>
+                <p class="muted mb-1">Đóng bán: @VietnamTime.Format(show.SalesCloseAt)</p>
+                <p class="mb-2">
+                    @show.Seats.Count ghế
+                    @if (show.Seats.Count > 0)
+                    {
+                        <span>· Từ @show.Seats.Min(s => s.Price).ToString("N0", currency) ₫</span>
+                    }
+                </p>
+                @if (draft)
+                {
+                    <a class="text-link" asp-controller="AdminShowtimes" asp-action="Edit" asp-route-eventId="@Model.Id" asp-route-id="@show.Id">Sửa suất diễn</a>
+                }
+            </article>
+        }
+    </section>
+
+    <section class="form-panel" aria-labelledby="status-heading">
+        <h2 id="status-heading">Thông tin và công bố</h2>
+        <p class="event-description">@Model.Description</p>
+        @if (draft)
+        {
+            <p class="muted">Để công bố, thêm ít nhất một suất chưa đóng bán và có sơ đồ ghế hợp lệ.</p>
+        }
+        else if (published)
+        {
+            <p class="muted">Bạn có thể sửa thông tin sự kiện. Lịch diễn, địa điểm, sơ đồ ghế và giá đã khóa.</p>
+        }
+        else
+        {
+            <p class="muted mb-0">Sự kiện đã ẩn khỏi danh mục và không thể chỉnh sửa.</p>
+        }
+        <div class="d-flex flex-wrap gap-2">
+            @if (draft)
+            {
+                <form asp-action="Publish" asp-route-id="@Model.Id" method="post">
+                    <button class="btn btn-dark" type="submit">Công bố</button>
+                </form>
+            }
+            @if (published)
+            {
+                <a class="btn btn-dark" asp-controller="Events" asp-action="Details" asp-route-id="@Model.Id">Xem trang công khai</a>
+            }
+            @if (draft || published)
+            {
+                <a class="btn btn-outline-dark" asp-action="Edit" asp-route-id="@Model.Id">Sửa thông tin</a>
+                <form asp-action="Archive" asp-route-id="@Model.Id" method="post">
+                    <button class="btn btn-outline-dark" type="submit">Lưu trữ</button>
+                </form>
+            }
+            @if (draft && Model.Showtimes.Count == 0)
+            {
+                <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                    <button class="btn btn-outline-danger" type="submit">Xóa nháp</button>
+                </form>
+            }
+        </div>
+        @if (draft || published)
+        {
+            <p class="form-text mb-0 mt-3">Lưu trữ sẽ ẩn sự kiện và khóa chỉnh sửa.</p>
+        }
+    </section>
+</div>

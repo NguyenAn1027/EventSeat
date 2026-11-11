@@ -1,5 +1,6 @@
 using EventSeat.Web.Data;
 using EventSeat.Web.Modules.Accounts;
+using EventSeat.Web.Modules.Administration;
 using EventSeat.Web.Modules.Catalog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -33,6 +34,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 });
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<AdminCatalogService>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
 

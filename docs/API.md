@@ -1,20 +1,32 @@
 # Endpoint contract
 
-## Endpoint có trong gói Phase 0
+## Đã triển khai qua Phase 1
 
 | Method / route | Quyền | Kết quả |
 |---|---|---|
 | GET / | Public | Home Razor |
 | GET /Events?q=&category=&page=1 | Public | HTML, tối đa 12 cards, Published only |
 | GET /Events/Search | Public | Cùng query, partial HTML Razor cho Fetch |
-| GET /Events/Details/{id} | Public | Chi tiết Published; Draft/không tồn tại 404 |
+| GET /Events/Details/{id} | Public | Chi tiết Published; Draft, Archived và mã không tồn tại trả 404 |
 | GET /health/live | Public | Process liveness; không khẳng định DB chạy |
-| GET /health/ready | Public | 200 khi đã áp dụng đủ migration và đọc được bảng Events, 503 khi DB/schema chưa sẵn sàng |
-| /Identity/Account/* | Identity | UI mặc định từ framework; chưa hoàn thiện policy MVP |
+| GET /health/ready | Public | 200 khi đã áp dụng đủ migration và đọc được bảng Events; 503 khi DB/schema chưa sẵn sàng |
+| GET, POST /Identity/Account/Register và /Login | Public | Biểu mẫu tiếng Việt; đăng ký gán `User`; POST yêu cầu CSRF; chỉ chuyển hướng nội bộ |
+| POST /Identity/Account/Logout | Phiên web | Yêu cầu CSRF, xóa cookie đăng nhập |
+| GET /admin/events, /admin/events/{id}, /admin/events/create, /admin/events/{id}/edit | Admin | Danh sách, chi tiết quản trị và biểu mẫu sự kiện |
+| POST /admin/events/create, /admin/events/{id}/edit | Admin | Tạo Draft hoặc sửa thông tin sự kiện Draft/Published |
+| POST /admin/events/{id}/publish, /archive, /delete | Admin | Công bố, lưu trữ hoặc xóa nháp chưa có suất |
+| GET /admin/events/{eventId}/showtimes/create, /showtimes/{id}/edit | Admin | Chỉ mở biểu mẫu suất cho sự kiện Draft; suất phải thuộc sự kiện |
+| POST /admin/events/{eventId}/showtimes/save | Admin | Lưu suất, sơ đồ và giá trong một giao dịch, chỉ khi sự kiện Draft |
 
-Search q <=100, category<=60, page 1–10000; invalid 400. Categories seed là Âm nhạc/Công nghệ. Default Identity có màn hình quản lý/email/reset cần giới hạn lại trong Phase 1: chưa có mail provider; không cam kết flow reset email đã hoàn thành. Self-delete phải bị tắt trước khi có order.
+Search nhận `q` tối đa 100 ký tự, `category` tối đa 60 ký tự và `page` từ 1 đến 10.000. Dữ liệu sai trả 400. Bộ lọc thể loại lấy từ các sự kiện Published. Tìm theo tên không phân biệt hoa thường cho tiếng Việt, kể cả trên database PostgreSQL 17 dùng locale `C`.
 
-## Thiết kế Phase 1–3 · Chưa triển khai trong Phase 0
+Trang chi tiết, ngày trên thẻ và giá thấp nhất chỉ dùng các suất có `SalesCloseAt` sau thời điểm UTC của máy chủ. Sự kiện Published vẫn xuất hiện trong kết quả khi hết suất mở bán, với trạng thái tương ứng.
+
+Các trang Identity mặc định về reset, quản lý và tự xóa tài khoản không được mở trong bản demo.
+
+Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại); `User` đã đăng nhập nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất; mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published cho sửa tên, slug, thể loại, mô tả; khóa giờ, địa điểm, ghế và giá. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
+
+## Thiết kế Phase 2–3, chưa có route thực
 
 | Method / route | Quyền | Payload / phản hồi |
 |---|---|---|
@@ -25,7 +37,6 @@ Search q <=100, category<=60, page 1–10000; invalid 400. Categories seed là �
 | GET /orders/{id} | Owner/Admin | HTML chi tiết, giá giả lập |
 | GET /my-tickets | User | Chỉ vé của mình |
 | GET /tickets/{id} | Owner/Admin | Vé + QR; không public PII |
-| /admin/events, /admin/showtimes | Admin | Phase 1 dự kiến, CRUD với mutation POST, CSRF và server validation |
 | GET /admin/orders, /admin/dashboard | Admin | Đơn, thống kê giả lập |
 
 Cookie auth cùng origin; Fetch mutation phải gửi antiforgery header do server cấu hình và credentials same-origin. Các JSON endpoints trả 401/403 thay redirect HTML. Lỗi thống nhất ProblemDetails + code + traceId: 400 validation, 401 chưa đăng nhập, 403 thiếu role, 404 không tồn tại/không phải owner, 409 SEAT_UNAVAILABLE/HOLD_EXPIRED/IDEMPOTENCY_PAYLOAD_MISMATCH, 503 lỗi DB có thể thử lại. Không dùng HTTP 200 cho thất bại booking.

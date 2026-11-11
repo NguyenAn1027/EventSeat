@@ -5,6 +5,7 @@ namespace EventSeat.Web.Modules.Catalog;
 
 public sealed record EventCard(Guid Id, string Title, string Category, DateTime? StartsAt, decimal? FromPrice);
 public sealed record EventListPage(IReadOnlyList<EventCard> Items, string Query, string Category, int Page, bool HasNext);
+public sealed record CatalogIndex(EventListPage Results, IReadOnlyList<string> Categories);
 
 public sealed class CatalogService(ApplicationDbContext db)
 {
@@ -13,20 +14,38 @@ public sealed class CatalogService(ApplicationDbContext db)
     {
         q = q?.Trim() ?? "";
         category = category?.Trim() ?? "";
+        var now = DateTime.UtcNow;
         var query = db.Events.AsNoTracking().Where(e => e.Status == PublicationStatus.Published);
-        if (q.Length > 0) query = query.Where(e => e.Title.ToLower().Contains(q.ToLower()));
+        if (q.Length > 0)
+        {
+            // The database default can be the C locale, where lower() only handles ASCII.
+            var keyword = q.ToLowerInvariant();
+            query = query.Where(e => EF.Functions.Collate(e.Title, "pg_c_utf8").ToLower().Contains(keyword));
+        }
         if (category.Length > 0) query = query.Where(e => e.Category == category);
         var items = await query.OrderBy(e => e.Title).ThenBy(e => e.Id)
             .Skip((page - 1) * PageSize).Take(PageSize + 1)
+            .Select(e => new
+            {
+                e.Id, e.Title, e.Category,
+                OpenShowtimes = e.Showtimes.Where(s => s.SalesCloseAt > now)
+            })
             .Select(e => new EventCard(e.Id, e.Title, e.Category,
-                e.Showtimes.Select(s => (DateTime?)s.StartsAt).Min(),
-                e.Showtimes.SelectMany(s => s.Seats).Select(s => (decimal?)s.Price).Min()))
+                e.OpenShowtimes.Min(s => (DateTime?)s.StartsAt),
+                e.OpenShowtimes.SelectMany(s => s.Seats).Min(s => (decimal?)s.Price)))
             .ToListAsync(ct);
-        return new EventListPage(items.Take(PageSize).ToList(), q, category, page, items.Count > PageSize);
+        return new EventListPage(items.Take(PageSize).ToList(), q, category, page, page < 10000 && items.Count > PageSize);
     }
 
-    public Task<Event?> DetailAsync(Guid id, CancellationToken ct) => db.Events.AsNoTracking()
-        .Include(e => e.Showtimes).ThenInclude(s => s.Venue)
-        .Include(e => e.Showtimes).ThenInclude(s => s.Seats)
-        .SingleOrDefaultAsync(e => e.Id == id && e.Status == PublicationStatus.Published, ct);
+    public Task<List<string>> PublishedCategoriesAsync(CancellationToken ct) => db.Events.AsNoTracking()
+        .Where(e => e.Status == PublicationStatus.Published).Select(e => e.Category).Distinct().OrderBy(c => c).ToListAsync(ct);
+
+    public Task<Event?> DetailAsync(Guid id, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        return db.Events.AsNoTracking()
+            .Include(e => e.Showtimes.Where(s => s.SalesCloseAt > now)).ThenInclude(s => s.Venue)
+            .Include(e => e.Showtimes.Where(s => s.SalesCloseAt > now)).ThenInclude(s => s.Seats)
+            .SingleOrDefaultAsync(e => e.Id == id && e.Status == PublicationStatus.Published, ct);
+    }
 }
