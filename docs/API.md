@@ -26,28 +26,39 @@ Các trang Identity mặc định về reset, quản lý và tự xóa tài kho�
 
 Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại); `User` đã đăng nhập nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất; mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published cho sửa tên, slug, thể loại, mô tả; khóa giờ, địa điểm, ghế và giá. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
 
-## Đã triển khai ở Phase 2 — sơ đồ ghế chỉ đọc
+## Đã triển khai ở Phase 2 — sơ đồ và giữ ghế
 
 | Method / route | Quyền | Kết quả |
 |---|---|---|
 | GET /api/showtimes/{id}/seats | Public | 200 với `serverNow` UTC và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
+| GET /api/holds/current?showtimeId=... | User | 200 với mảng các hold còn hiệu lực của tài khoản tại suất đó. Mảng rỗng khi không có hold, suất đã đóng bán hoặc sự kiện đã lưu trữ. |
+| POST /api/holds | User + CSRF | JSON `{showtimeId,seatIds}` và header `Idempotency-Key` dạng UUID. 201 với `holdId`, `items[seatId,label,price]`, `total`, `expiresAt` và `serverNow`. |
 
-`seats[].id` là `ShowtimeSeat.Id`. Mã ghế, tọa độ và giá VND lấy từ inventory của suất. Danh sách sắp theo hàng rồi cột. API dùng cùng thời điểm PostgreSQL cho `serverNow` và điều kiện `SalesCloseAt > serverNow`. Phản hồi dùng `Cache-Control: no-store`. Ở mốc chỉ đọc, ghế của suất mở bán có `status: "Available"`.
+`seats[].id` và ID gửi trong `seatIds` đều là `ShowtimeSeat.Id`. Mã ghế, tọa độ và giá VND lấy từ inventory của suất. Danh sách sắp theo hàng rồi cột. Sơ đồ dùng cùng thời điểm PostgreSQL cho `serverNow`, kiểm tra đóng bán và trạng thái `Held` hoặc `Available`. Sơ đồ công khai chỉ hiện trạng thái ghế. Các phản hồi sơ đồ và giữ ghế dùng `Cache-Control: no-store`.
 
-## Thiết kế các endpoint giữ ghế và đặt vé
+POST nhận 1–8 ID phân biệt cùng suất. Máy chủ lấy chủ hold từ cookie đăng nhập và chụp giá từ inventory. Cả nhóm thành công hoặc giao dịch rollback. Hạn giữ là mốc sớm hơn giữa 5 phút sau khi lấy đủ khóa và giờ đóng bán. Gửi lại cùng key và cùng nhóm ghế, kể cả đổi thứ tự, trả `201` với cùng hold, giá và expiry, cùng `serverNow` mới. Sau expiry, replay vẫn trả hold cũ. Để giữ lại cần yêu cầu mới với key mới.
+
+Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng origin. Lỗi giữ ghế trả `application/problem+json` với `code` và `traceId`.
+
+| HTTP | Mã lỗi |
+|---|---|
+| 400 | `VALIDATION_ERROR`, `CSRF_INVALID` |
+| 401 | `AUTH_REQUIRED` |
+| 403 | `USER_ROLE_REQUIRED` |
+| 404 | `SHOWTIME_NOT_FOUND` |
+| 409 | `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+| 503 | `DATABASE_UNAVAILABLE`. Gửi lại với cùng idempotency key. |
+
+Mỗi phần tử từ `current` có cùng cấu trúc với phản hồi POST. Trang chi tiết đọc lại `current` để khôi phục `holdId` hợp lệ trong URL. Khi URL thiếu ID hoặc hold không còn hiệu lực, người dùng chọn trong danh sách hold còn hạn của tài khoản. Đọc lại trạng thái và đổi tab giữ nguyên expiry.
+
+## Thiết kế các endpoint xác nhận và phát vé ở Phase 3
 
 | Method / route | Quyền | Payload / phản hồi |
 |---|---|---|
-| GET /api/holds/current?showtimeId=... | User | Array hold còn hạn của mình, items, expiresAt, serverNow; không có thì array rỗng |
-| POST /api/holds | User + CSRF | {showtimeId,seatIds}; Idempotency-Key header; 201 hold và price snapshot |
 | POST /api/holds/{id}/confirm | Owner + CSRF | Idempotency-Key; 201 order mới / 200 replay |
 | GET /orders/{id} | Owner/Admin | HTML chi tiết, giá giả lập |
 | GET /my-tickets | User | Chỉ vé của mình |
 | GET /tickets/{id} | Owner/Admin | Vé + QR; không public PII |
 | GET /admin/orders, /admin/dashboard | Admin | Đơn, thống kê giả lập |
 
-Khi triển khai giữ ghế, sơ đồ công khai bổ sung trạng thái `Held` mà không lộ chủ hold. `Booked` thuộc Phase 3 khi đã có vé. `inventoryVersion` là trường mở rộng tùy chọn.
-
-Cookie auth cùng origin; Fetch mutation phải gửi antiforgery header do server cấu hình và credentials same-origin. Các JSON endpoints trả 401/403 thay redirect HTML. Lỗi thống nhất ProblemDetails + code + traceId: 400 validation, 401 chưa đăng nhập, 403 thiếu role, 404 không tồn tại/không phải owner, 409 SEAT_UNAVAILABLE/HOLD_EXPIRED/IDEMPOTENCY_PAYLOAD_MISMATCH, 503 lỗi DB có thể thử lại. Không dùng HTTP 200 cho thất bại booking.
-
-Hold cùng key+payload replay trả expiry cũ, không gia hạn. Cùng hold confirm bằng key khác vẫn trả order cũ nếu đúng chủ. Request tiền/owner/status từ client không phải dữ liệu tin cậy. Endpoint current trả **array các hold còn hạn của người dùng**, UI phục hồi theo holdId trong URL; không tự tạo giới hạn một active hold khi chưa triển khai cơ chế khóa. Giới hạn chống abuse là backlog riêng.
+`Booked` được tính khi có vé. Cùng hold confirm bằng key khác vẫn trả order cũ nếu đúng chủ. Confirm trả `404` khi tài khoản không phải chủ và `409 HOLD_EXPIRED` khi hold đã hết hạn.

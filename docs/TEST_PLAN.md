@@ -6,15 +6,17 @@ xUnit kiểm tra timezone rollover; integration với PostgreSQL thật tạo da
 
 HTTP smoke chạy trên Kestrel với dữ liệu demo để kiểm tra catalog và luồng Identity qua cookie/antiforgery. Job Docker kiểm tra Compose khởi động và dữ liệu PostgreSQL còn sau khi tạo lại containers.
 
-## Booking acceptance suite — chưa triển khai
+## Kiểm thử giữ ghế Phase 2 và kịch bản xác nhận Phase 3
+
+Phase 2 dùng HoldIntegrationTests cho tranh ghế qua HTTP với 2 và 50 phiên, hết hạn hoặc đóng bán khi chờ khóa, rollback nhóm, replay key, quyền User, CSRF, archive và FK cùng suất. HTTP smoke kiểm tra thêm luồng giữ ghế và đọc lại hold trên Kestrel. Các ca cần Order, Ticket hoặc QR thuộc Phase 3.
 
 | ID | Kịch bản | Kỳ vọng |
 |---|---|---|
-| TC01 | 50 user/session, 50 HTTP hold cùng 1 ghế trống, barrier chung | 1x201,49x409,0x5xx; đúng 1 pointer hold còn hạn,0 ticket |
+| TC01 | 50 user/session, 50 HTTP hold cùng 1 ghế trống, barrier chung | 1x201, 49x409, 0x5xx; đúng 1 pointer, 1 hold còn hạn và 1 kết quả idempotency |
 | TC02 | Hold hết hạn rồi 2 user reclaim | Đúng một hold mới; owner/expiry/pointer mới nhất |
 | TC03 | Confirm đối đầu reclaim sát expiry, cả hai thứ tự khóa | Tối đa một bên thắng, không ticket+live hold cùng ghế |
 | TC04 | Owner confirm trước/bằng/sau expiry | Chỉ > tDecision hợp lệ; đúng boundary; clock đọc sau khóa |
-| TC05 | User khác lấy/confirm hold | 404, DB không thay đổi |
+| TC05 | User khác đọc current ở cùng suất hoặc confirm hold theo ID | Current chỉ trả hold của tài khoản đó hoặc mảng rỗng. Confirm của Phase 3 trả 404. DB không thay đổi. |
 | TC06 | Sửa đồng hồ browser, payload giá, refresh/multi-tab/offline | Không gia hạn, tiền từ server, phục hồi đúng hold |
 | TC07 | 2 confirm cùng hold, cùng và khác key | Một order, mỗi ghế một ticket; replay cùng order |
 | TC08 | Nhiều ghế trong đó một ghế bận/sai suất/trùng ID | Toàn bộ rollback; invalid 400 hoặc conflict 409 theo contract |
@@ -36,7 +38,7 @@ Chỉ Development/Testing, có allow flag tắt mặc định và kiểm soát t
 
 Lưu version/commit, .NET/PG, cấu hình pool, số request, status counts, latency p50/p95/max, duration, exception type và truy vấn DB. Một lần chạy đạt không chứng minh mọi interleaving; TC02/03/07/08/10 vẫn cần riêng. Chưa có số liệu thì để Not run.
 
-SQL kiểm tra sau Phase 2 (tên trường phải khớp migration):
+SQL kiểm tra sau khi Phase 3 có bảng Orders và Tickets:
 
 ```sql
 -- Không có ghế bán hai lần; expected 0 rows.

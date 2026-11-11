@@ -59,7 +59,9 @@ public sealed class CatalogService(ApplicationDbContext db)
             .Select(s => new SeatMap(
                 ApplicationDbContext.StatementTimestamp(),
                 s.Seats.OrderBy(seat => seat.Row).ThenBy(seat => seat.Column)
-                    .Select(seat => new SeatMapEntry(seat.Id, seat.Label, seat.Row, seat.Column, seat.Price, "Available"))
+                    .Select(seat => new SeatMapEntry(seat.Id, seat.Label, seat.Row, seat.Column, seat.Price,
+                        seat.ActiveHold != null && seat.ActiveHold.ExpiresAt > ApplicationDbContext.StatementTimestamp()
+                            ? "Held" : "Available"))
                     .ToList()))
             .SingleOrDefaultAsync(ct);
 }

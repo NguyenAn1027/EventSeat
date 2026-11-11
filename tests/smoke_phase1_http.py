@@ -53,10 +53,14 @@ def client():
     )
 
 
-def request(session, base, path, status, fields=None):
-    data = None if fields is None else urllib.parse.urlencode(fields).encode()
+def request(session, base, path, status, fields=None, *, json_body=None, headers=None):
+    if json_body is None:
+        data = None if fields is None else urllib.parse.urlencode(fields).encode()
+    else:
+        data = json.dumps(json_body).encode()
+        headers = {"Content-Type": "application/json", **(headers or {})}
     try:
-        response = session.open(base + path, data=data, timeout=15)
+        response = session.open(urllib.request.Request(base + path, data=data, headers=headers or {}), timeout=15)
     except urllib.error.HTTPError as error:
         response = error
     except (urllib.error.URLError, TimeoutError):
@@ -175,6 +179,24 @@ def main():
             [("A1", 1, 1, 175000, "Available"), ("A2", 1, 2, 250000, "Available")],
             "seat map did not return the configured labels, positions, prices and status")
 
+    current = f"/api/holds/current?showtimeId={show_id}"
+    request(guest, base, current, 401)
+    signed_in_detail, _ = request(user, base, public_path, 200)
+    token = HiddenInputs(signed_in_detail).fields[TOKEN]
+    headers = {"RequestVerificationToken": token, "Idempotency-Key": str(uuid.uuid4())}
+    payload = {"showtimeId": show_id, "seatIds": [seats[0]["id"]]}
+    held = json.loads(request(user, base, "/api/holds", 201, json_body=payload, headers=headers)[0])
+    replay = json.loads(request(user, base, "/api/holds", 201, json_body=payload, headers=headers)[0])
+    require(held["holdId"] == replay["holdId"] and held["expiresAt"] == replay["expiresAt"],
+            "replay changed the hold ID or expiry")
+    owned = json.loads(request(user, base, current, 200)[0])
+    require(len(owned) == 1 and owned[0]["holdId"] == held["holdId"] and owned[0]["total"] == 175000,
+            "current hold did not restore the owner and snapshot")
+    held_map = json.loads(request(guest, base, seat_map_path, 200)[0])
+    require([seat["status"] for seat in held_map["seats"]] == ["Held", "Available"],
+            "public seat map did not project the active hold")
+    checks.append("User holds a seat, replays the key, and restores the hold from current")
+
     details, _ = request(admin, base, admin_path, 200)
     require("status-published" in details and "Thêm suất diễn" not in details, "published Admin controls are wrong")
     request(admin, base, admin_path + f"/showtimes/{show_id}/edit", 409)
@@ -187,6 +209,7 @@ def main():
     post(admin, base, admin_path + "/archive", 302, details)
     request(guest, base, public_path, 404)
     request(guest, base, seat_map_path, 404)
+    require(json.loads(request(user, base, current, 200)[0]) == [], "archived showtime returned an active hold")
     post(admin, base, admin_path + "/publish", 409, details)
     checks.append("Published structure cannot change; metadata can; Archive hides the event")
     checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")
