@@ -11,8 +11,10 @@ using Npgsql;
 namespace EventSeat.Tests;
 
 // Always PostgreSQL. A missing connection fails explicitly instead of silently skipping.
-public sealed class DatabaseFixture : IAsyncLifetime
+public class DatabaseFixture : IAsyncLifetime
 {
+    protected virtual bool SeedDemo => true;
+
     public ApplicationDbContext CreateContext() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
         // Identity's store options participate in its EF model (e.g. key lengths).
         // Reuse the app services rather than constructing a different bare model.
@@ -53,7 +55,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         });
         using var scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
-        await DemoSeeder.SeedAsync(scope.ServiceProvider, new ConfigurationBuilder().Build());
+        if (SeedDemo) await DemoSeeder.SeedAsync(scope.ServiceProvider, new ConfigurationBuilder().Build());
     }
     public async Task DisposeAsync()
     {

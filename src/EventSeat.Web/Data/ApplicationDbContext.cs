@@ -13,9 +13,12 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<Showtime> Showtimes => Set<Showtime>();
     public DbSet<ShowtimeSeat> ShowtimeSeats => Set<ShowtimeSeat>();
 
+    public static string NormalizeUnicode(string value) => throw new NotSupportedException();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.HasDbFunction(() => NormalizeUnicode(default!)).HasName("normalize").IsBuiltIn();
         b.Entity<Event>(e =>
         {
             e.HasIndex(x => x.Slug).IsUnique();

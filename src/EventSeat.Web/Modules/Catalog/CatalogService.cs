@@ -19,8 +19,9 @@ public sealed class CatalogService(ApplicationDbContext db)
         if (q.Length > 0)
         {
             // The database default can be the C locale, where lower() only handles ASCII.
-            var keyword = q.ToLowerInvariant();
-            query = query.Where(e => EF.Functions.Collate(e.Title, "pg_c_utf8").ToLower().Contains(keyword));
+            var keyword = q.Normalize().ToLowerInvariant();
+            query = query.Where(e => EF.Functions.Collate(ApplicationDbContext.NormalizeUnicode(e.Title), "pg_c_utf8")
+                .ToLower().Contains(keyword));
         }
         if (category.Length > 0) query = query.Where(e => e.Category == category);
         var items = await query.OrderBy(e => e.Title).ThenBy(e => e.Id)

@@ -26,11 +26,30 @@ public sealed class Phase1IntegrationTests(DatabaseFixture fixture) : IClassFixt
     [Theory]
     [InlineData("ĐÊM NHẠC")]
     [InlineData("đêm nhạc")]
+    [InlineData("đe\u0302m nha\u0323c")]
     public async Task SearchMatchesVietnameseCase(string keyword)
     {
         await using var db = fixture.CreateContext();
         var results = await new CatalogService(db).SearchAsync(keyword, "Âm nhạc", 1, default);
         Assert.Equal(DemoSeeder.MusicId, Assert.Single(results.Items).Id);
+    }
+
+    [Fact]
+    public async Task SearchMatchesAStoredDecomposedTitle()
+    {
+        await using var db = fixture.CreateContext();
+        var fields = EventFields();
+        var item = new Event
+        {
+            Id = Guid.NewGuid(), Title = ("Đêm nhạc " + fields["Title"]).Normalize(System.Text.NormalizationForm.FormD),
+            Slug = fields["Slug"], Category = fields["Category"], Description = fields["Description"],
+            Status = PublicationStatus.Published
+        };
+        db.Events.Add(item);
+        await db.SaveChangesAsync();
+
+        var results = await new CatalogService(db).SearchAsync("ĐÊM NHẠC", item.Category, 1, default);
+        Assert.Equal(item.Id, Assert.Single(results.Items).Id);
     }
 
     [Theory]
@@ -464,7 +483,7 @@ public sealed class Phase1IntegrationTests(DatabaseFixture fixture) : IClassFixt
 
     private static async Task<string> Html(HttpResponseMessage response) => WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
 
-    private static string Token(string html) => Hidden(html, "__RequestVerificationToken");
+    internal static string Token(string html) => Hidden(html, "__RequestVerificationToken");
 
     private static string Hidden(string html, string name)
     {
