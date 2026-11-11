@@ -9,7 +9,7 @@ namespace EventSeat.Web.Controllers;
 
 [Route("Identity/Account")]
 public sealed class AccountController(UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn,
-    ApplicationDbContext db) : Controller
+    ApplicationDbContext db, RoleManager<IdentityRole> roles) : Controller
 {
     private const string InputPrefix = "Input";
 
@@ -49,6 +49,12 @@ public sealed class AccountController(UserManager<IdentityUser> users, SignInMan
     {
         ViewData["ReturnUrl"] = SafeReturn(returnUrl);
         if (!ModelState.IsValid) return View(input);
+        if (!await roles.RoleExistsAsync(AccountRoles.User))
+        {
+            Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            ModelState.AddModelError(InputPrefix, "Chưa thể đăng ký tài khoản. Vui lòng thử lại sau.");
+            return View(input);
+        }
         // User and role are committed together. Public input never contains a role or user ID.
         await using var tx = await db.Database.BeginTransactionAsync();
         var user = new IdentityUser { Email = input.Email.Trim(), UserName = input.Email.Trim() };

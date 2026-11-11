@@ -59,11 +59,13 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));
-app.MapGet("/health/ready", async (ApplicationDbContext db, CancellationToken ct) =>
+app.MapGet("/health/ready", async (ApplicationDbContext db, RoleManager<IdentityRole> roles, CancellationToken ct) =>
 {
     try
     {
-        if ((await db.Database.GetPendingMigrationsAsync(ct)).Any())
+        if ((await db.Database.GetPendingMigrationsAsync(ct)).Any()
+            || !await roles.RoleExistsAsync(AccountRoles.User)
+            || !await roles.RoleExistsAsync(AccountRoles.Admin))
             return Results.StatusCode(503);
         await db.Events.AsNoTracking().Select(e => e.Id).Take(1).ToListAsync(ct);
         return Results.Ok(new { status = "ready" });

@@ -51,9 +51,6 @@ public static class DemoSeeder
             db.Events.Add(new Event { Id = id, Title = title, Slug = slug, Category = category, Description = description, Status = status, Showtimes = [showtime] });
         }
         await db.SaveChangesAsync();
-        var roles = services.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var role in new[] { AccountRoles.User, AccountRoles.Admin })
-            if (!await roles.RoleExistsAsync(role)) Check(await roles.CreateAsync(new IdentityRole(role)));
         if (!string.IsNullOrWhiteSpace(password) && !string.IsNullOrWhiteSpace(email))
         {
             var users = services.GetRequiredService<UserManager<IdentityUser>>();

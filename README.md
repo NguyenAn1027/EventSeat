@@ -199,7 +199,7 @@ dotnet run --project src/EventSeat.Web --no-launch-profile -- --initialize-datab
 dotnet run --project src/EventSeat.Web --no-launch-profile -- --urls http://127.0.0.1:5080
 ```
 
-Lệnh `--initialize-database` chạy migration và seed trong Development hoặc Testing. Khi nâng cấp database Phase 0 ban đầu, chạy lại lệnh trên database hiện có để `EnforceInventoryVenue` điền `VenueId` và áp dụng hai khóa ngoại ghép. Nếu migration báo dữ liệu cũ lệch địa điểm, kiểm tra dữ liệu đã rollback và sửa dữ liệu trước khi thử lại. [Rà soát Phase 0](docs/PHASE0_REVIEW.md).
+Lệnh `--initialize-database` chạy migration và seed trong Development hoặc Testing. Khi nâng cấp database Phase 0 ban đầu, chạy lại lệnh trên database hiện có để `EnforceInventoryVenue` điền `VenueId` và áp dụng hai khóa ngoại ghép. Migration `ProvisionAccountRoles` tạo các role `User`, `Admin` và gán `User` cho tài khoản chưa có role. Tài khoản đã đăng nhập có thể đăng nhập lại để nhận role mới. Nếu migration báo dữ liệu cũ lệch địa điểm, kiểm tra dữ liệu đã rollback và sửa dữ liệu trước khi thử lại. [Rà soát Phase 0](docs/PHASE0_REVIEW.md).
 
 ### Demo quản trị Phase 1
 
