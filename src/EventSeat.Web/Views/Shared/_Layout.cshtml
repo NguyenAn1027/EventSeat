@@ -1,6 +1,36 @@
 <!DOCTYPE html>
-<html lang="vi"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>@ViewData["Title"] · EventSeat</title><link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" /><link rel="stylesheet" href="~/css/site.css" asp-append-version="true" /></head>
-<body><a class="skip-link" href="#main">Đến nội dung chính</a><header class="site-header"><nav class="container d-flex align-items-center justify-content-between gap-3 flex-wrap" aria-label="Điều hướng chính"><a class="brand" asp-area="" asp-controller="Home" asp-action="Index"><span class="brand-mark">E</span> EventSeat.</a><div class="d-flex align-items-center gap-3 flex-wrap"><a asp-area="" asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
-@if (User.Identity?.IsAuthenticated == true) { <a asp-area="Identity" asp-page="/Account/Manage/Index">Tài khoản</a><form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post"><button class="btn btn-outline-dark btn-sm" type="submit">Đăng xuất</button></form> }
-else { <a class="btn btn-dark btn-sm" asp-area="Identity" asp-page="/Account/Login">Đăng nhập</a> }
-</div></nav></header><main id="main" class="container py-4">@RenderBody()</main><footer class="container site-footer d-flex justify-content-between gap-3 flex-wrap"><span><strong>EventSeat.</strong> Những trải nghiệm đáng nhớ.</span><span>Đồ án SE347 · Dữ liệu sự kiện minh họa</span></footer><script src="~/lib/jquery/dist/jquery.min.js"></script><script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>@await RenderSectionAsync("Scripts", required: false)</body></html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] · EventSeat</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <a class="skip-link" href="#main">Đến nội dung chính</a>
+    <header class="site-header">
+        <nav class="container d-flex align-items-center justify-content-between gap-3 flex-wrap" aria-label="Điều hướng chính">
+            <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark" aria-hidden="true">E</span> EventSeat.</a>
+            <div class="site-nav d-flex align-items-center gap-3 flex-wrap">
+                <a asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
+                <partial name="_LoginPartial" />
+            </div>
+        </nav>
+    </header>
+    <main id="main" class="container py-4">
+        @if (TempData["Message"] is string message)
+        {
+            <p class="alert alert-success mb-4" role="status">@message</p>
+        }
+        @RenderBody()
+    </main>
+    <footer class="container site-footer d-flex justify-content-between gap-3 flex-wrap">
+        <span><strong>EventSeat.</strong> Những trải nghiệm đáng nhớ.</span>
+        <span>Đồ án SE347 · Dữ liệu sự kiện minh họa</span>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

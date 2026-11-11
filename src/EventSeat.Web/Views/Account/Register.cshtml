@@ -1,0 +1,36 @@
+@model EventSeat.Web.Modules.Accounts.RegisterInput
+@{
+    ViewData["Title"] = "Đăng ký";
+    ViewData.TemplateInfo.HtmlFieldPrefix = "Input";
+    var returnUrl = (string?)ViewData["ReturnUrl"];
+}
+
+<section class="form-panel auth-panel" aria-labelledby="register-heading">
+    <p class="eyebrow">TÀI KHOẢN EVENTSEAT</p>
+    <h1 id="register-heading">Tạo tài khoản</h1>
+    <p class="muted">Bản demo không yêu cầu xác nhận email.</p>
+    <form asp-controller="Account" asp-action="Register" method="post">
+        <input type="hidden" name="returnUrl" value="@returnUrl" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary text-danger" role="alert"></div>
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" autocomplete="username" aria-describedby="register-email-error" />
+            <span asp-validation-for="Email" id="register-email-error" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Password" class="form-label"></label>
+            <input asp-for="Password" class="form-control" autocomplete="new-password" aria-describedby="password-help register-password-error" />
+            <p class="form-text" id="password-help">Ít nhất 10 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.</p>
+            <span asp-validation-for="Password" id="register-password-error" class="text-danger"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="ConfirmPassword" class="form-label"></label>
+            <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" aria-describedby="register-confirm-error" />
+            <span asp-validation-for="ConfirmPassword" id="register-confirm-error" class="text-danger"></span>
+        </div>
+        <button class="btn btn-dark w-100" type="submit">Đăng ký</button>
+    </form>
+    <p class="mt-3 mb-0">Đã có tài khoản? <a class="text-link" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@returnUrl">Đăng nhập</a></p>
+</section>
+
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

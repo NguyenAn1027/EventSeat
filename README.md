@@ -151,7 +151,9 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 **Phase 0** đã có MVC, ASP.NET Core Identity với giao diện mặc định, catalog đọc PostgreSQL, hai migration và seed demo. Các chức năng giữ ghế, đặt vé, QR và Admin CRUD ở phần trên thuộc mục tiêu MVP. [Trạng thái bàn giao](docs/PROJECT_STATE.md) · [Kết quả kiểm thử](docs/TEST_RESULTS.md).
 
-## 11. Chạy Phase 0
+**Phase 1** bổ sung đăng ký, đăng nhập, đăng xuất tiếng Việt và phân quyền Admin. Xem [tài liệu tài khoản và phân quyền](docs/PHASE1_AUTH.md) để biết cách chạy kiểm thử.
+
+## 11. Chạy ứng dụng
 
 Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke dùng Python 3 và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
 

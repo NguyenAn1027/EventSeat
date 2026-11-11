@@ -1,14 +1,11 @@
-@using Microsoft.AspNetCore.Identity
-@inject SignInManager<IdentityUser> SignInManager
-<ul class="navbar-nav">
-@if (SignInManager.IsSignedIn(User))
+@if (User.Identity?.IsAuthenticated == true)
 {
-    <li class="nav-item"><a class="nav-link" asp-area="Identity" asp-page="/Account/Manage/Index">Tài khoản</a></li>
-    <li class="nav-item"><form asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="/" method="post"><button type="submit" class="nav-link btn btn-link">Đăng xuất</button></form></li>
+    <form asp-controller="Account" asp-action="Logout" method="post">
+        <button class="btn btn-outline-dark btn-sm" type="submit">Đăng xuất</button>
+    </form>
 }
 else
 {
-    <li class="nav-item"><a class="nav-link" asp-area="Identity" asp-page="/Account/Register">Đăng ký</a></li>
-    <li class="nav-item"><a class="nav-link" asp-area="Identity" asp-page="/Account/Login">Đăng nhập</a></li>
+    <a asp-controller="Account" asp-action="Register">Đăng ký</a>
+    <a class="btn btn-dark btn-sm" asp-controller="Account" asp-action="Login">Đăng nhập</a>
 }
-</ul>

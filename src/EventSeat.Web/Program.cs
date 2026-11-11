@@ -1,4 +1,5 @@
 using EventSeat.Web.Data;
+using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Catalog;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -7,22 +8,30 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseConfiguration.GetConnectionString(builder.Configuration);
 builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0)));
-builder.Services.AddDefaultIdentity<IdentityUser>(o =>
+builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
     o.SignIn.RequireConfirmedAccount = false; // MVP has no email delivery.
     o.User.RequireUniqueEmail = true;
     o.Password.RequiredLength = 10;
     o.Lockout.MaxFailedAccessAttempts = 5;
-}).AddRoles<IdentityRole>().AddEntityFrameworkStores<ApplicationDbContext>();
+    o.Stores.MaxLengthForKeys = 128; // Match the existing Identity migration after switching from AddDefaultIdentity.
+}).AddEntityFrameworkStores<ApplicationDbContext>().AddErrorDescriber<VietnameseIdentityErrors>();
+builder.Services.AddAuthorization(o => o.AddPolicy(AccountRoles.AdminPolicy, p => p.RequireRole(AccountRoles.Admin)));
 builder.Services.ConfigureApplicationCookie(o =>
 {
     o.Cookie.HttpOnly = true;
+    o.LoginPath = "/Identity/Account/Login";
+    o.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        context.Response.ContentType = "text/plain; charset=utf-8";
+        return context.Response.WriteAsync("Bạn không có quyền quản trị sự kiện.");
+    };
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-builder.Services.AddRazorPages();
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
@@ -63,6 +72,5 @@ app.MapGet("/health/ready", async (ApplicationDbContext db, CancellationToken ct
     }
 });
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
-app.MapRazorPages();
 app.Run();
 public partial class Program { }
