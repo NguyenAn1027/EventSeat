@@ -18,6 +18,10 @@
     const holdChoice = document.getElementById('current-hold-choice');
     const holdSummary = document.getElementById('current-hold-summary');
     const timer = document.getElementById('current-hold-timer');
+    const confirmation = document.getElementById('seat-confirm-feedback');
+    const confirmSubmit = document.getElementById('seat-confirm-submit');
+    const confirmMessage = document.getElementById('seat-confirm-message');
+    const confirmRetry = document.getElementById('seat-confirm-retry');
     const showtimeButtons = [...document.querySelectorAll('[data-seat-map-url]')];
     const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
     const statusLabels = new Map([
@@ -25,10 +29,40 @@
         ['HeldByMe', 'Ghế của bạn'], ['Booked', 'Đã đặt'],
     ]);
     const pendingRequests = new Map();
+    const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+    const emptyGuid = '00000000-0000-0000-0000-000000000000';
     let active;
+    let pendingConfirmation = confirmation ? readPendingConfirmation() : null;
+    let confirming = false;
 
     function setText(element, text) {
         if (element.textContent !== text) element.textContent = text;
+    }
+
+    function readPendingConfirmation() {
+        try {
+            const attempt = JSON.parse(sessionStorage.getItem(confirmation.dataset.storageKey));
+            return guid.test(attempt?.holdId) && guid.test(attempt?.key) ? attempt : null;
+        } catch {
+            return null;
+        }
+    }
+
+    function savePendingConfirmation(attempt) {
+        pendingConfirmation = attempt;
+        try {
+            if (attempt) sessionStorage.setItem(confirmation.dataset.storageKey, JSON.stringify(attempt));
+            else sessionStorage.removeItem(confirmation.dataset.storageKey);
+        } catch {
+            // A retry is still possible in this tab if browser storage is disabled.
+        }
+    }
+
+    function renderConfirmation(chosen) {
+        confirmSubmit.disabled = !chosen || !active?.ready || active.closed || active.posting
+            || confirming || Boolean(pendingConfirmation);
+        confirmRetry.hidden = !pendingConfirmation || confirming;
+        confirmRetry.disabled = Boolean(active?.posting);
     }
 
     function updateUrl(state) {
@@ -91,11 +125,12 @@
             if (!state.elements.has(seat.id)) state.elements.set(seat.id, createSeat(state, seat));
             const { item, button, availability } = state.elements.get(seat.id);
             const selected = state.selected.has(seat.id);
-            const seatStatus = mine.has(seat.id) ? 'HeldByMe' : selected ? 'Selected' : seat.status;
+            const seatStatus = seat.status === 'Booked' ? 'Booked'
+                : mine.has(seat.id) ? 'HeldByMe' : selected ? 'Selected' : seat.status;
             item.dataset.status = seatStatus;
             setText(availability, statusLabels.get(seatStatus) ?? 'Chưa rõ trạng thái');
             if (button) {
-                const disabled = !state.ready || state.posting || Boolean(pending) || mine.has(seat.id)
+                const disabled = !state.ready || state.posting || confirming || Boolean(pending) || mine.has(seat.id)
                     || seat.status !== 'Available' || (!selected && state.selected.size >= 8);
                 button.setAttribute('aria-disabled', String(disabled));
                 button.setAttribute('aria-pressed', String(selected));
@@ -107,13 +142,14 @@
         setText(selectionSummary, selected.length
             ? selected.map(seat => seat.label).join(', ') + ' · ' + currency.format(selected.reduce((sum, seat) => sum + seat.price, 0))
             : 'Chọn từ 1 đến 8 ghế. Giữ tối đa 5 phút.');
-        submit.disabled = state.posting || (!pending && (!state.ready || !selected.length));
+        submit.disabled = state.posting || confirming || (!pending && (!state.ready || !selected.length));
         setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : 'Giữ ghế');
         renderHolds(state, holds);
     }
 
     function renderHolds(state, holds) {
         const chosen = holds.find(hold => hold.holdId === state.holdId);
+        renderConfirmation(chosen);
         if (!chosen && state.holdId && state.holdsLoaded) {
             state.holdId = '';
             updateUrl(state);
@@ -141,7 +177,7 @@
     }
 
     async function sync(state) {
-        if (state !== active || state.read || state.posting || state.closed) return;
+        if (state !== active || state.read || state.posting || state.closed || confirming) return;
         const request = new AbortController();
         state.read = request;
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(8000)]);
@@ -165,6 +201,7 @@
                 updateUrl(state);
                 content.hidden = true;
                 retry.hidden = true;
+                if (confirmation) renderConfirmation(null);
                 setText(status, 'Suất diễn này không còn mở bán hoặc không còn hiển thị.');
                 return;
             }
@@ -194,7 +231,7 @@
     }
 
     function loadMap(button, holdId = '') {
-        if (active?.posting) return;
+        if (active?.posting || confirming) return;
         if (active?.button === button) {
             heading.focus();
             sync(active);
@@ -270,12 +307,73 @@
         }
     }
 
+    function startConfirmation() {
+        if (confirmSubmit.disabled) return;
+        const hold = active.holds.find(item => item.holdId === active.holdId && item.deadline > performance.now());
+        if (!hold) {
+            render(active);
+            return;
+        }
+        savePendingConfirmation({ holdId: hold.holdId, key: crypto.randomUUID() });
+        submitConfirmation();
+    }
+
+    async function submitConfirmation() {
+        if (!pendingConfirmation || confirming || active?.posting) return;
+        const attempt = pendingConfirmation;
+        confirming = true;
+        if (active) {
+            active.read?.abort();
+            active.read = null;
+            render(active);
+        } else {
+            renderConfirmation(null);
+        }
+        confirmation.hidden = false;
+        setText(confirmMessage, 'Đang xác nhận đặt vé…');
+        try {
+            const response = await fetch(confirmation.dataset.confirmUrl.replace(emptyGuid, attempt.holdId), {
+                method: 'POST',
+                credentials: 'same-origin',
+                signal: AbortSignal.timeout(12000),
+                headers: {
+                    'Idempotency-Key': attempt.key,
+                    'RequestVerificationToken': confirmation.querySelector('[name="__RequestVerificationToken"]').value,
+                },
+            });
+            const result = await response.json();
+            if (response.ok && guid.test(result.orderId)) {
+                savePendingConfirmation(null);
+                location.assign(confirmation.dataset.orderUrl.replace(emptyGuid, result.orderId));
+                return;
+            }
+            if (response.status === 404 || response.status === 409
+                || (response.status === 400 && result.code === 'VALIDATION_ERROR')) {
+                savePendingConfirmation(null);
+            }
+            setText(confirmMessage, result.title ?? 'Chưa nhận được kết quả. Gửi lại xác nhận để kiểm tra.');
+        } catch {
+            setText(confirmMessage, 'Chưa nhận được kết quả. Gửi lại xác nhận để kiểm tra.');
+        } finally {
+            confirming = false;
+            if (active) {
+                active.ready = false;
+                render(active);
+                sync(active);
+            } else {
+                renderConfirmation(null);
+            }
+        }
+    }
+
     showtimeButtons.forEach(button => {
         button.addEventListener('click', () => loadMap(button));
         button.hidden = false;
     });
     retry.addEventListener('click', () => sync(active));
     form?.addEventListener('submit', submitHold);
+    confirmSubmit?.addEventListener('click', startConfirmation);
+    confirmRetry?.addEventListener('click', submitConfirmation);
     holdChoice?.addEventListener('change', () => {
         active.holdId = holdChoice.value;
         updateUrl(active);
@@ -294,4 +392,10 @@
     const query = new URLSearchParams(location.search);
     const fromUrl = showtimeButtons.find(button => button.dataset.showtimeId === query.get('showtimeId')?.toLowerCase());
     if (fromUrl) loadMap(fromUrl, query.get('holdId')?.toLowerCase());
+    if (pendingConfirmation) {
+        panel.hidden = false;
+        confirmation.hidden = false;
+        setText(confirmMessage, 'Chưa nhận được kết quả lần xác nhận trước. Bạn có thể gửi lại để kiểm tra.');
+        renderConfirmation(null);
+    }
 })();

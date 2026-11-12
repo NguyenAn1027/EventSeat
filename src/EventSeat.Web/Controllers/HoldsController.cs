@@ -2,6 +2,7 @@ using System.Security.Claims;
 using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Booking;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EventSeat.Web.Controllers;
@@ -11,15 +12,13 @@ namespace EventSeat.Web.Controllers;
 [Route("api/holds")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [HoldErrors]
-public sealed class HoldsController(HoldService holds) : ControllerBase
+public sealed class HoldsController(HoldService holds, ConfirmService confirmations) : ControllerBase
 {
     [HttpPost]
     [RequestSizeLimit(8192)]
     public async Task<ActionResult<HoldView>> Create(HoldRequest input, CancellationToken ct)
     {
-        var keys = Request.Headers["Idempotency-Key"];
-        if (keys.Count != 1 || !Guid.TryParseExact(keys[0], "D", out var key) || key == Guid.Empty)
-            return HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Idempotency-Key phải là một UUID hợp lệ.");
+        if (!TryReadKey(out var key)) return InvalidKey();
 
         var seatIds = input.SeatIds;
         if (input.ShowtimeId == Guid.Empty || seatIds is null || seatIds.Length is < 1 or > 8
@@ -30,6 +29,20 @@ public sealed class HoldsController(HoldService holds) : ControllerBase
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
+    [HttpPost("{id:guid}/confirm")]
+    [RequestSizeLimit(8192)]
+    public async Task<ActionResult<OrderReceipt>> Confirm(Guid id, CancellationToken ct)
+    {
+        if (!TryReadKey(out var key)) return InvalidKey();
+        if (id == Guid.Empty || HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true)
+            return HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Xác nhận bằng mã giữ ghế và gửi yêu cầu không có body.");
+
+        var result = await confirmations.ConfirmAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, key, ct);
+        if (!result.Created) return Ok(result.Receipt);
+        return Created(Url.Action(nameof(OrdersController.Details), "Orders", new { id = result.Receipt.OrderId }),
+            result.Receipt);
+    }
+
     [HttpGet("current")]
     public async Task<ActionResult<List<HoldView>>> Current([FromQuery] Guid showtimeId, CancellationToken ct)
     {
@@ -38,4 +51,14 @@ public sealed class HoldsController(HoldService holds) : ControllerBase
 
         return await holds.CurrentAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, showtimeId, ct);
     }
+
+    private bool TryReadKey(out Guid key)
+    {
+        key = Guid.Empty;
+        var keys = Request.Headers["Idempotency-Key"];
+        return keys.Count == 1 && Guid.TryParseExact(keys[0], "D", out key) && key != Guid.Empty;
+    }
+
+    private ObjectResult InvalidKey() =>
+        HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Idempotency-Key phải là một UUID hợp lệ.");
 }

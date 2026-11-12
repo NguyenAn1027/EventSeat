@@ -14,11 +14,14 @@ using Npgsql;
 
 namespace EventSeat.Tests;
 
-public sealed class HoldIntegrationTests(DatabaseFixture fixture) : IClassFixture<DatabaseFixture>
+public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture>
 {
     private const string Password = "Phase2-Test!347";
     private const string Register = "/Identity/Account/Register";
     private const string Login = "/Identity/Account/Login";
+    private readonly DatabaseFixture fixture;
+
+    public HoldIntegrationTests(DatabaseFixture fixture) => this.fixture = fixture;
 
     [Theory]
     [InlineData(2)]
@@ -334,11 +337,11 @@ public sealed class HoldIntegrationTests(DatabaseFixture fixture) : IClassFixtur
         AllowAutoRedirect = false
     });
 
-    private async Task<Session> SignIn(Sample show, string role = AccountRoles.User)
+    private async Task<Session> SignIn(Sample show, string role = AccountRoles.User, string? existingEmail = null)
     {
         var client = NewClient();
-        var email = $"{Guid.NewGuid():N}@example.invalid";
-        if (role == AccountRoles.Admin)
+        var email = existingEmail ?? $"{Guid.NewGuid():N}@example.invalid";
+        if (role == AccountRoles.Admin && existingEmail is null)
         {
             await using var scope = fixture.Factory.Services.CreateAsyncScope();
             var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
@@ -346,7 +349,7 @@ public sealed class HoldIntegrationTests(DatabaseFixture fixture) : IClassFixtur
             Assert.True((await users.CreateAsync(admin, Password)).Succeeded);
             Assert.True((await users.AddToRoleAsync(admin, AccountRoles.Admin)).Succeeded);
         }
-        var route = role == AccountRoles.User ? Register : Login;
+        var route = role == AccountRoles.User && existingEmail is null ? Register : Login;
         var authToken = Phase1IntegrationTests.Token(await client.GetStringAsync(route));
         using var response = await client.PostAsync(route, new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -417,13 +420,15 @@ public sealed class HoldIntegrationTests(DatabaseFixture fixture) : IClassFixtur
         return Assert.IsType<DateTime>(await command.ExecuteScalarAsync());
     }
 
-    private static async Task WaitForLock(NpgsqlConnection connection, string table, string clause)
+    private static async Task WaitForLock(NpgsqlConnection connection, string table, string clause,
+        string verb = "FROM", int waiters = 1)
     {
         await using var command = new NpgsqlCommand("""
-            SELECT EXISTS(SELECT 1 FROM pg_stat_activity
-            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE @query)
+            SELECT count(*) >= @waiters FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE @query
             """, connection);
-        command.Parameters.AddWithValue("query", $"%FROM \"{table}\"%{clause}%");
+        command.Parameters.AddWithValue("query", $"%{verb} \"{table}\"%{clause}%");
+        command.Parameters.AddWithValue("waiters", waiters);
         var wait = Stopwatch.StartNew();
         while (wait.Elapsed < TimeSpan.FromSeconds(4))
         {

@@ -153,6 +153,8 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 **Phase 1** bổ sung đăng ký, đăng nhập, đăng xuất tiếng Việt, phân quyền Admin và quản trị sự kiện. Admin có thể tạo bản nháp, thêm suất và ghế, rồi công bố hoặc lưu trữ sự kiện. Danh mục công khai chỉ hiển thị lịch và giá của suất còn mở bán. [Kiểm thử Phase 1](docs/PHASE1_QA.md) · [Tài khoản và phân quyền](docs/PHASE1_AUTH.md).
 
+**Mốc checkout Phase 3** dùng lượt giữ ghế của Phase 2 để xác nhận giả lập, phát một vé mỗi ghế và mở trang chi tiết đơn. Gửi lại yêu cầu xác nhận trả về cùng đơn. [Hợp đồng API](docs/API.md).
+
 ## 11. Chạy ứng dụng
 
 Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke dùng Python 3 và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
@@ -218,7 +220,7 @@ python tests/smoke_http.py http://127.0.0.1:8080
 
 Smoke kiểm tra health, trang chủ và CSS, catalog và tìm kiếm, detail của sự kiện Published, Draft trả 404, đăng ký/đăng xuất/đăng nhập qua cookie và logout thiếu antiforgery trả 400. [Kịch bản demo trên trình duyệt](docs/DEMO_SCRIPT.md).
 
-Để kiểm tra luồng quản trị, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau.
+Để kiểm tra luồng quản trị, giữ ghế và checkout, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau.
 
 ```sh
 python tests/smoke_phase1_http.py http://127.0.0.1:8080

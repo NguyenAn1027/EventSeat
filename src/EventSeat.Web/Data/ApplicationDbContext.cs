@@ -16,6 +16,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<ShowtimeSeat> ShowtimeSeats => Set<ShowtimeSeat>();
     public DbSet<SeatHold> SeatHolds => Set<SeatHold>();
     public DbSet<HoldItem> HoldItems => Set<HoldItem>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     public static string NormalizeUnicode(string value) => throw new NotSupportedException();
@@ -84,6 +86,29 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
                 .HasPrincipalKey(x => new { x.ShowtimeId, x.Id }).OnDelete(DeleteBehavior.Restrict);
             e.Property(x => x.PriceSnapshot).HasPrecision(12, 0);
             e.ToTable(t => t.HasCheckConstraint("CK_HoldItem_Price", "\"PriceSnapshot\" >= 0"));
+        });
+        b.Entity<Order>(e =>
+        {
+            e.HasOne(x => x.Hold).WithOne().HasForeignKey<Order>(x => x.HoldId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.UserId, x.ConfirmedAt });
+            e.Property(x => x.Total).HasPrecision(13, 0);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Order_Total", "\"Total\" >= 0");
+                t.HasCheckConstraint("CK_Order_Status", "\"Status\" = 'Confirmed'");
+            });
+        });
+        b.Entity<Ticket>(e =>
+        {
+            e.HasOne(x => x.Order).WithMany(x => x.Tickets)
+                .HasForeignKey(x => new { x.OrderId, x.HoldId })
+                .HasPrincipalKey(x => new { x.Id, x.HoldId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<HoldItem>().WithMany().HasForeignKey(x => new { x.HoldId, x.ShowtimeSeatId })
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.ShowtimeSeat).WithOne().HasForeignKey<Ticket>(x => x.ShowtimeSeatId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<IdempotencyRecord>(e =>
         {

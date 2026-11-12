@@ -15,8 +15,8 @@ internal sealed class HoldErrorsAttribute : Attribute, IExceptionFilter, IAlways
     {
         if (context.Exception is HoldRuleException rule)
             context.Result = Result(context.HttpContext, rule.Status, rule.Code, rule.Message, rule.SeatIds);
-        else if (HoldService.IsRetryable(context.Exception) && !context.HttpContext.RequestAborted.IsCancellationRequested)
-            context.Result = Result(context.HttpContext, 503, "DATABASE_UNAVAILABLE", "Chưa thể đồng bộ giữ ghế. Vui lòng thử lại.");
+        else if (BookingTransaction.IsRetryable(context.Exception) && !context.HttpContext.RequestAborted.IsCancellationRequested)
+            context.Result = Result(context.HttpContext, 503, "DATABASE_UNAVAILABLE", "Chưa thể xử lý đặt vé. Vui lòng thử lại.");
     }
 
     public void OnResultExecuting(ResultExecutingContext context)

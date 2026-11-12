@@ -2,6 +2,7 @@
 @using EventSeat.Web.Modules.Catalog
 @using EventSeat.Web.Modules.Accounts
 @using System.Globalization
+@using System.Security.Claims
 @{
     ViewData["Title"] = Model.Title;
     var currency = CultureInfo.GetCultureInfo("vi-VN");
@@ -39,7 +40,7 @@
     </section>
 </div>
 
-@if (Model.Showtimes.Count > 0)
+@if (Model.Showtimes.Count > 0 || canHoldSeats)
 {
     <section id="seat-map" class="seat-map-panel" aria-labelledby="seat-map-heading" hidden>
         <h2 id="seat-map-heading" tabindex="-1">Sơ đồ ghế</h2>
@@ -67,6 +68,8 @@
                     <select id="current-hold-choice" class="form-select"></select>
                     <p id="current-hold-summary"></p>
                     <p id="current-hold-timer" class="seat-hold-timer" role="timer"></p>
+                    <p class="muted">Thanh toán giả lập</p>
+                    <button id="seat-confirm-submit" type="button" class="btn btn-lime" disabled>Xác nhận đặt vé</button>
                 </section>
             }
             else if (User.Identity?.IsAuthenticated != true)
@@ -76,11 +79,22 @@
                 </a>
             }
         </div>
+        @if (canHoldSeats)
+        {
+            <div id="seat-confirm-feedback" class="seat-map-booking" hidden
+                 data-confirm-url="@Url.Action("Confirm", "Holds", new { id = Guid.Empty })"
+                 data-order-url="@Url.Action("Details", "Orders", new { id = Guid.Empty })"
+                 data-storage-key="@($"eventseat.confirm.{Model.Id:D}.{User.FindFirstValue(ClaimTypes.NameIdentifier)}")">
+                @Html.AntiForgeryToken()
+                <p id="seat-confirm-message" class="seat-hold-message" role="status"></p>
+                <button id="seat-confirm-retry" type="button" class="btn btn-outline-dark" hidden>Gửi lại xác nhận</button>
+            </div>
+        }
     </section>
 }
 
 @section Scripts {
-    @if (Model.Showtimes.Count > 0)
+    @if (Model.Showtimes.Count > 0 || canHoldSeats)
     {
         <script src="~/js/seat-map.js" asp-append-version="true" defer></script>
     }
