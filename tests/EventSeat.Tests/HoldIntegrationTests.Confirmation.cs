@@ -142,7 +142,8 @@ public sealed partial class HoldIntegrationTests
             var deadline = await SetConfirmDeadline(observer, hold.HoldId);
             var confirmation = Confirm(owner, hold.HoldId, Guid.NewGuid());
             await WaitForLock(observer, "Orders", "", verb: "INSERT INTO");
-            var reclaim = Post(other, show, Guid.NewGuid(), show.Seats[0]);
+            var reclaimKey = Guid.NewGuid();
+            var reclaim = Post(other, show, reclaimKey, show.Seats[0]);
             await WaitForLock(observer, "ShowtimeSeats", "FOR UPDATE");
             await WaitPast(observer, deadline);
             await tx.CommitAsync();
@@ -154,6 +155,7 @@ public sealed partial class HoldIntegrationTests
             await Problem(rejected, HttpStatusCode.Conflict, "SEAT_UNAVAILABLE");
             await AssertIssued(hold, owner.UserId, receipt);
             Assert.Empty(await Current(other, show));
+            Assert.False(await db.IdempotencyRecords.AnyAsync(r => r.Key == reclaimKey));
         }
         finally
         {
@@ -384,6 +386,9 @@ public sealed partial class HoldIntegrationTests
         await Problem(body, HttpStatusCode.BadRequest, "VALIDATION_ERROR");
 
         await using var db = fixture.CreateContext();
+        await AssertNotIssued(hold.HoldId, key);
+        Assert.Equal(hold.HoldId, (await db.ShowtimeSeats.AsNoTracking()
+            .SingleAsync(s => s.Id == show.Seats[0])).ActiveHoldId);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "ShowtimeSeats" SET "ActiveHoldId" = NULL WHERE "Id" = {show.Seats[0]}
             """);

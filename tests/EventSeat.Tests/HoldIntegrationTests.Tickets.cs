@@ -107,19 +107,19 @@ public sealed partial class HoldIntegrationTests
             var withQr = await user.Client.GetStringAsync(path);
             png = ReadTicketQr(withQr);
             Assert.DoesNotContain("id=\"ticket-qr-error\"", withQr);
-            Assert.DoesNotContain("eventseat:ticket:v1:", withQr);
-            Assert.DoesNotContain(encodedKey, withQr);
-            Assert.Equal(png, ReadTicketQr(await user.Client.GetStringAsync(path)));
+            Assert.False(withQr.Contains("eventseat:ticket:v1:", StringComparison.Ordinal), "Raw QR payload leaked into ticket HTML.");
+            Assert.False(withQr.Contains(encodedKey, StringComparison.Ordinal), "QR signing key leaked into ticket HTML.");
+            Assert.True(png == ReadTicketQr(await user.Client.GetStringAsync(path)), "Ticket QR changed on refresh.");
         }
 
         var body = $"eventseat:ticket:v1:qa-v1:{ticketId:D}";
         var signature = WebEncoders.Base64UrlEncode(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(body)));
         var expectedQr = QrCode.EncodeText($"{body}:{signature}", QrCode.Ecc.Medium);
-        Assert.Equal(Convert.ToBase64String(expectedQr.ToPngBitmap(4, 5)), png);
+        Assert.True(Convert.ToBase64String(expectedQr.ToPngBitmap(4, 5)) == png, "Ticket QR did not match the expected signature.");
 
         await using var restarted = TicketApp(encodedKey);
         using var afterRestart = await SignIn(show, existingEmail: email, app: restarted);
-        Assert.Equal(png, ReadTicketQr(await afterRestart.Client.GetStringAsync(path)));
+        Assert.True(png == ReadTicketQr(await afterRestart.Client.GetStringAsync(path)), "Ticket QR changed after restart.");
         Assert.Equal(1, await db.Tickets.CountAsync(t => t.OrderId == order.OrderId));
         Assert.Equal(OrderStatus.Confirmed, (await db.Orders.FindAsync(order.OrderId))!.Status);
     }
