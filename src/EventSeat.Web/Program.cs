@@ -45,6 +45,7 @@ builder.Services.AddControllersWithViews(o => o.Filters.Add(new AutoValidateAnti
 builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
+builder.Services.AddScoped<AdminOrdersService>();
 builder.Services.AddScoped<HoldService>();
 builder.Services.AddScoped<ConfirmService>();
 builder.Services.AddSingleton<TicketQrService>();

@@ -1,0 +1,60 @@
+@model EventSeat.Web.Modules.Administration.AdminOrderFilters
+@using EventSeat.Web.Modules.Catalog
+@{
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var values = Model.Query.RouteValues();
+}
+
+<form class="form-panel mb-4" asp-action="@action" method="get">
+    @if (Model.Error is { } error)
+    {
+        <p class="alert alert-danger" role="alert">@error</p>
+    }
+    <div class="row g-3">
+        <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="eventId">Sự kiện</label>
+            <select class="form-select" id="eventId" name="eventId">
+                <option value="">Tất cả sự kiện</option>
+                @if (Model.Query.EventId is { } eventId && Model.Events.All(item => item.Id != eventId))
+                {
+                    <option value="@eventId" selected>Sự kiện đã chọn không tồn tại</option>
+                }
+                @foreach (var item in Model.Events)
+                {
+                    <option value="@item.Id" selected="@(item.Id == Model.Query.EventId)">@item.Title</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="showtimeId">Suất diễn</label>
+            <select class="form-select" id="showtimeId" name="showtimeId">
+                <option value="">Tất cả suất diễn</option>
+                @if (Model.Query.ShowtimeId is { } showtimeId && Model.Showtimes.All(item => item.Id != showtimeId))
+                {
+                    <option value="@showtimeId" selected>Suất diễn đã chọn không tồn tại</option>
+                }
+                @foreach (var item in Model.Showtimes)
+                {
+                    <option value="@item.Id" selected="@(item.Id == Model.Query.ShowtimeId)">
+                        @VietnamTime.Format(item.StartsAt) · @item.EventTitle · @item.VenueName
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="from">Xác nhận từ ngày</label>
+            <input class="form-control" id="from" name="from" type="date" value="@values.GetValueOrDefault("from")"
+                   aria-describedby="confirmation-timezone" />
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <label class="form-label" for="to">Xác nhận đến ngày</label>
+            <input class="form-control" id="to" name="to" type="date" value="@values.GetValueOrDefault("to")"
+                   aria-describedby="confirmation-timezone" />
+        </div>
+    </div>
+    <p class="muted mt-2 mb-3" id="confirmation-timezone">Ngày xác nhận tính theo giờ Việt Nam (UTC+7).</p>
+    <div class="d-flex align-items-center flex-wrap gap-3">
+        <button class="btn btn-dark" type="submit">Áp dụng bộ lọc</button>
+        <a class="text-link" asp-action="@action">Xóa bộ lọc</a>
+    </div>
+</form>

@@ -32,6 +32,12 @@ Phase 2 dùng HoldIntegrationTests cho tranh ghế qua HTTP với 2 và 50 phiê
 
 Test biên expiry không dùng sleep 5 phút: fixture đặt expiry quá khứ/tương lai dưới kiểm soát; riêng ca chờ khóa phải tạo transaction giữ lock rồi release qua barrier, verify request dùng thời gian sau chờ. Cấm chỉnh production DB để test.
 
+## Kiểm thử quản trị đơn Phase 3
+
+- PostgreSQL qua xUnit kiểm tra hai đơn có ba vé và tổng 600.000 ₫ sau khi archive, đối chiếu với SQL đếm đơn, đếm vé và cộng tiền riêng. Fixture có đơn ở đúng đầu ngày Việt Nam, ngay trước đầu ngày và đúng đầu ngày kế tiếp. Kiểm tra thêm sự kiện khác, hai suất cùng sự kiện, kết quả rỗng, phân trang khi trùng thời điểm xác nhận và quyền truy cập.
+- HTTP smoke trên Kestrel xác nhận một đơn, archive sự kiện, rồi kiểm tra quyền và cả hai trang với bộ lọc khớp. Giá trị mong đợi là 1 đơn, 1 vé và 175.000 ₫. Lượt giữ ghế chưa xác nhận không được tính.
+- Trên trình duyệt, đăng nhập Admin, chọn sự kiện và suất, đặt khoảng ngày, mở dashboard từ danh sách và kiểm tra bộ lọc đi theo liên kết. Mở chi tiết đơn rồi quay lại, xóa bộ lọc và kiểm tra ở chiều rộng 375 px.
+
 ## Stress Lab
 
 Chỉ Development/Testing, có allow flag tắt mặc định và kiểm soát truy cập. 50 user thật/test auth sessions khác nhau, CSRF hợp lệ, HTTP tới chính app, một DB test thật. Chuẩn bị 1 showtime mở bán/1 ghế trống, dùng async barrier bắt đầu; không dùng cùng idempotency key cho mọi user, không gọi service tuần tự rồi vẽ chart.

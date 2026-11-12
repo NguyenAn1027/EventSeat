@@ -1,4 +1,4 @@
-"""Smoke test for Admin catalog, holds, checkout and tickets on a local demo app.
+"""Smoke test for catalog, holds, checkout, tickets and Admin reports on a local demo app.
 
 Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
 Admin. The test creates demo users and archives its own event at the end.
@@ -106,7 +106,7 @@ def confirm_order(base, guest, user, admin, public_path, hold, token):
     require("Đơn đã xác nhận" in detail and "175.000" in detail, "order detail did not show the snapshot price")
     request(admin, base, location, 200)
     request(other, base, location, 404)
-    return location, other
+    return location, other, receipt
 
 
 def ticket_qr(source):
@@ -142,6 +142,27 @@ def check_tickets(base, guest, user, admin, other, order_path, require_qr):
                 "ticket detail did not offer a retry when QR was unavailable")
     require("eventseat:ticket:v1:" not in detail, "raw QR payload appeared in the page markup")
     return path, png
+
+
+def check_admin_reports(base, guest, user, admin, event_id, show_id, order_path, receipt):
+    confirmed_at = datetime.datetime.fromisoformat(receipt["confirmedAt"].replace("Z", "+00:00"))
+    day = confirmed_at.astimezone(datetime.timezone(datetime.timedelta(hours=7))).date().isoformat()
+    filters = urllib.parse.urlencode({"eventId": event_id, "showtimeId": show_id, "from": day, "to": day})
+    orders = f"/admin/orders?{filters}"
+    dashboard = f"/admin/dashboard?{filters}"
+    for path in (orders, dashboard):
+        _, location = request(guest, base, path, 302)
+        target = urllib.parse.urlsplit(location)
+        require(target.path == LOGIN and urllib.parse.parse_qs(target.query).get("ReturnUrl") == [path],
+                "Admin report did not preserve the return URL")
+        request(user, base, path, 403)
+    order_list, _ = request(admin, base, orders, 200)
+    require(f'href="{order_path}"' in order_list and "175.000" in order_list,
+            "the filtered Admin list did not show the archived event's order")
+    summary, _ = request(admin, base, dashboard, 200)
+    for metric, value in (("order-count", "1"), ("ticket-count", "1"), ("revenue", "175.000 ₫")):
+        require(re.search(rf'id="report-{metric}"[^>]*>{re.escape(value)}</dd>', summary),
+                f"incorrect Admin report {metric}")
 
 
 def main():
@@ -267,7 +288,7 @@ def main():
             "public seat map did not project the active hold")
     checks.append("User holds a seat, replays the key, and restores the hold from current")
 
-    order_path, other = confirm_order(base, guest, user, admin, public_path, held, token)
+    order_path, other, receipt = confirm_order(base, guest, user, admin, public_path, held, token)
     booked_map = json.loads(request(guest, base, seat_map_path, 200)[0])
     require([seat["status"] for seat in booked_map["seats"]] == ["Booked", "Available"],
             "public seat map did not project the booked seat")
@@ -303,6 +324,8 @@ def main():
     checks.append("Published structure cannot change; metadata can; Archive hides the event")
     checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")
     checks.append("Ticket history is scoped to its owner, and private ticket details remain available after archive")
+    check_admin_reports(base, guest, user, admin, event_id, show_id, order_path, receipt)
+    checks.append("Admin reports filter archived sales and count only the confirmed order, ticket and simulated total")
     print(json.dumps({"origin": base, "passed": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
 
 

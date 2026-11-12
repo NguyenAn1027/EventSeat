@@ -1,0 +1,37 @@
+@model EventSeat.Web.Modules.Administration.AdminDashboardPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Dashboard";
+    var numbers = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<header class="page-heading admin-heading">
+    <h1 class="mb-0">Dashboard</h1>
+    <a class="btn btn-outline-dark" asp-action="Index" asp-all-route-data="Model.Filters.Query.RouteValues()">Xem đơn hàng</a>
+</header>
+
+<partial name="_Filters" model="Model.Filters" />
+
+@if (Model.Totals is { } totals)
+{
+    <section class="row row-cols-1 row-cols-md-3 g-3" aria-label="Tổng hợp đơn đã xác nhận">
+        <div class="col">
+            <dl class="card card-body h-100 mb-0">
+                <dt>Đơn đã xác nhận</dt>
+                <dd id="report-order-count" class="fs-2 fw-semibold text-break mb-0">@totals.OrderCount.ToString("N0", numbers)</dd>
+            </dl>
+        </div>
+        <div class="col">
+            <dl class="card card-body h-100 mb-0">
+                <dt>Vé đã phát hành</dt>
+                <dd id="report-ticket-count" class="fs-2 fw-semibold text-break mb-0">@totals.TicketCount.ToString("N0", numbers)</dd>
+            </dl>
+        </div>
+        <div class="col">
+            <dl class="card card-body h-100 mb-0">
+                <dt>Doanh thu giả lập</dt>
+                <dd id="report-revenue" class="fs-2 fw-semibold text-break mb-0">@totals.Revenue.ToString("N0", numbers) ₫</dd>
+            </dl>
+        </div>
+    </section>
+}

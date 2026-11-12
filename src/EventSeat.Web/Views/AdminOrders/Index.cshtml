@@ -1,0 +1,73 @@
+@model EventSeat.Web.Modules.Administration.AdminOrderListPage
+@using EventSeat.Web.Modules.Catalog
+@using System.Globalization
+@{
+    ViewData["Title"] = "Quản trị đơn hàng";
+    var currency = CultureInfo.GetCultureInfo("vi-VN");
+    var filters = Model.Filters.Query.RouteValues();
+}
+
+<header class="page-heading admin-heading">
+    <h1 class="mb-0">Quản trị đơn hàng</h1>
+    <a class="btn btn-outline-dark" asp-action="Dashboard" asp-all-route-data="filters">Xem dashboard</a>
+</header>
+
+<partial name="_Filters" model="Model.Filters" />
+
+@if (Model.Filters.Error is null)
+{
+    if (Model.Orders.Count == 0)
+    {
+        <div class="empty-state"><p class="mb-0">Không có đơn đã xác nhận ở trang này.</p></div>
+    }
+    else
+    {
+        <div class="table-responsive border rounded-3" role="region" aria-label="Danh sách đơn hàng" tabindex="0">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã đơn</th>
+                        <th scope="col">Sự kiện và suất diễn</th>
+                        <th scope="col">Xác nhận (UTC+7)</th>
+                        <th scope="col" class="text-end">Số vé</th>
+                        <th scope="col" class="text-end">Tổng giả lập</th>
+                        <th scope="col">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model.Orders)
+                    {
+                        <tr>
+                            <th scope="row" class="small text-nowrap">
+                                <a class="text-link" asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id">@order.Id</a>
+                            </th>
+                            <td>
+                                <div class="admin-order-event-title fw-semibold text-break">@order.EventTitle</div>
+                                <span class="muted text-nowrap">@VietnamTime.Format(order.StartsAt)</span>
+                            </td>
+                            <td class="text-nowrap">@VietnamTime.Format(order.ConfirmedAt)</td>
+                            <td class="text-end">@order.TicketCount</td>
+                            <td class="text-end text-nowrap">@order.Total.ToString("N0", currency) ₫</td>
+                            <td><span class="status-pill status-published text-nowrap">Đã xác nhận</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    if (Model.Page > 1 || Model.HasNext)
+    {
+        <nav class="d-flex align-items-center flex-wrap gap-3 mt-3" aria-label="Phân trang đơn hàng">
+            @if (Model.Page > 1)
+            {
+                <a class="text-link" asp-action="Index" asp-all-route-data="filters" asp-route-page="@(Model.Page - 1)">Trang trước</a>
+            }
+            <span class="muted">Trang @Model.Page</span>
+            @if (Model.HasNext)
+            {
+                <a class="text-link" asp-action="Index" asp-all-route-data="filters" asp-route-page="@(Model.Page + 1)">Trang tiếp</a>
+            }
+        </nav>
+    }
+}
