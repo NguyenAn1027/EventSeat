@@ -60,15 +60,19 @@ jobs:
       COMPOSE_PROJECT_NAME: eventseat-ci
       POSTGRES_PASSWORD: 'ci-only;compose="password"'
       SEED_ADMIN_EMAIL: eventseat-ci-admin@example.invalid
+      TICKET_QR_KEY_ID: ci-v1
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Generate a password for the smoke admin
+      - name: Generate the smoke admin password and ticket QR key
         run: |
           smoke_password="Ci!1$(openssl rand -hex 16)"
+          ticket_qr_key="$(openssl rand -base64 32)"
           echo "::add-mask::$smoke_password"
+          echo "::add-mask::$ticket_qr_key"
           printf 'SEED_ADMIN_PASSWORD=%s\n' "$smoke_password" >> "$GITHUB_ENV"
+          printf 'TICKET_QR_SIGNING_KEY=%s\n' "$ticket_qr_key" >> "$GITHUB_ENV"
       - name: Validate and start Compose
         run: |
           docker compose config --quiet
@@ -78,10 +82,10 @@ jobs:
           mkdir -p TestResults
           curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --retry-max-time 60 --max-time 5 http://127.0.0.1:8080/health/ready
           python3 tests/smoke_http.py http://127.0.0.1:8080 | tee TestResults/docker-http-smoke.json
-      - name: Run Phase 1 HTTP smoke against Kestrel
+      - name: Run catalog, checkout and ticket HTTP smoke against Kestrel
         run: |
           EVENTSEAT_SMOKE_ADMIN_EMAIL="$SEED_ADMIN_EMAIL" EVENTSEAT_SMOKE_ADMIN_PASSWORD="$SEED_ADMIN_PASSWORD" \
-            python3 tests/smoke_phase1_http.py http://127.0.0.1:8080 | tee TestResults/docker-phase1-http-smoke.json
+            python3 tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr | tee TestResults/docker-phase1-http-smoke.json
       - name: Verify PostgreSQL data after recreating containers
         run: |
           smoke_account_id() {

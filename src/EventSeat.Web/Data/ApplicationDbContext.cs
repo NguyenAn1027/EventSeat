@@ -105,7 +105,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasOne(x => x.Order).WithMany(x => x.Tickets)
                 .HasForeignKey(x => new { x.OrderId, x.HoldId })
                 .HasPrincipalKey(x => new { x.Id, x.HoldId }).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<HoldItem>().WithMany().HasForeignKey(x => new { x.HoldId, x.ShowtimeSeatId })
+            e.HasOne(x => x.HoldItem).WithMany().HasForeignKey(x => new { x.HoldId, x.ShowtimeSeatId })
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.ShowtimeSeat).WithOne().HasForeignKey<Ticket>(x => x.ShowtimeSeatId)
                 .OnDelete(DeleteBehavior.Restrict);
