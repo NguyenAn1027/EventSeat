@@ -1,9 +1,11 @@
+using System.Net;
 using EventSeat.Web.Controllers;
 using EventSeat.Web.Data;
 using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Administration;
 using EventSeat.Web.Modules.Booking;
 using EventSeat.Web.Modules.Catalog;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +66,21 @@ if (args.Contains("--initialize-database"))
 }
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {
+    if (app.Configuration["ReverseProxy:KnownAddress"] is { Length: > 0 } address)
+    {
+        if (!IPAddress.TryParse(address, out var proxy) || proxy.Equals(IPAddress.Any) || proxy.Equals(IPAddress.IPv6Any))
+            throw new InvalidOperationException("ReverseProxy:KnownAddress must be the IP address of the trusted proxy.");
+
+        var forwarded = new ForwardedHeadersOptions
+        {
+            ForwardedHeaders = ForwardedHeaders.XForwardedProto,
+            ForwardLimit = 1
+        };
+        forwarded.KnownIPNetworks.Clear();
+        forwarded.KnownProxies.Clear();
+        forwarded.KnownProxies.Add(proxy);
+        app.UseForwardedHeaders(forwarded);
+    }
     app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
     app.UseHttpsRedirection();

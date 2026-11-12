@@ -14,22 +14,6 @@ jobs:
     name: Release build and PostgreSQL tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_USER: eventseat
-          POSTGRES_PASSWORD: ci-only-ephemeral-password
-          POSTGRES_DB: postgres
-          POSTGRES_INITDB_ARGS: --locale=C --encoding=UTF8
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U eventseat -d postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      # Program reads the first setting during startup. The fixture reads the second to create test databases.
-      ConnectionStrings__DefaultConnection: Host=127.0.0.1;Port=5432;Database=postgres;Username=eventseat;Password=ci-only-ephemeral-password
-      EVENTSEAT_TEST_ADMIN_CONNECTION: Host=127.0.0.1;Port=5432;Database=postgres;Username=eventseat;Password=ci-only-ephemeral-password
     steps:
       - uses: actions/checkout@v6
         with:
@@ -37,6 +21,27 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Start PostgreSQL with a per-job password
+        shell: bash
+        run: |
+          pg_password="$(openssl rand -hex 24)"
+          export POSTGRES_PASSWORD="$pg_password"
+          test_connection="Host=127.0.0.1;Port=5432;Database=postgres;Username=eventseat;Password=$pg_password"
+          echo "::add-mask::$pg_password"
+          echo "::add-mask::$test_connection"
+          printf 'ConnectionStrings__DefaultConnection=%s\n' "$test_connection" >> "$GITHUB_ENV"
+          printf 'EVENTSEAT_TEST_ADMIN_CONNECTION=%s\n' "$test_connection" >> "$GITHUB_ENV"
+          docker run --detach --rm --name eventseat-test-postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_USER=eventseat --env POSTGRES_DB=postgres --env POSTGRES_PASSWORD \
+            --env 'POSTGRES_INITDB_ARGS=--locale=C --encoding=UTF8' postgres:17
+          for attempt in $(seq 1 30); do
+            if docker exec eventseat-test-postgres pg_isready -h 127.0.0.1 -U eventseat -d postgres; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "PostgreSQL did not become ready." >&2
+          exit 1
       - name: Restore
         run: dotnet restore EventSeat.slnx
       - name: Build Release
@@ -48,6 +53,12 @@ jobs:
         with:
           name: xunit-results
           path: TestResults/*.trx
+      - name: Stop test PostgreSQL
+        if: always()
+        run: |
+          if docker container inspect eventseat-test-postgres >/dev/null 2>&1; then
+            docker stop eventseat-test-postgres
+          fi
 
   docker:
     name: Docker Compose and HTTP smoke
@@ -58,19 +69,21 @@ jobs:
         shell: bash
     env:
       COMPOSE_PROJECT_NAME: eventseat-ci
-      POSTGRES_PASSWORD: 'ci-only;compose="password"'
       SEED_ADMIN_EMAIL: eventseat-ci-admin@example.invalid
       TICKET_QR_KEY_ID: ci-v1
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Generate the smoke admin password and ticket QR key
+      - name: Generate PostgreSQL, smoke admin and QR secrets
         run: |
+          pg_password="$(openssl rand -hex 24)"
           smoke_password="Ci!1$(openssl rand -hex 16)"
           ticket_qr_key="$(openssl rand -base64 32)"
+          echo "::add-mask::$pg_password"
           echo "::add-mask::$smoke_password"
           echo "::add-mask::$ticket_qr_key"
+          printf 'POSTGRES_PASSWORD=%s\n' "$pg_password" >> "$GITHUB_ENV"
           printf 'SEED_ADMIN_PASSWORD=%s\n' "$smoke_password" >> "$GITHUB_ENV"
           printf 'TICKET_QR_SIGNING_KEY=%s\n' "$ticket_qr_key" >> "$GITHUB_ENV"
       - name: Validate and start Compose
@@ -85,28 +98,51 @@ jobs:
       - name: Run catalog, checkout and ticket HTTP smoke against Kestrel
         run: |
           EVENTSEAT_SMOKE_ADMIN_EMAIL="$SEED_ADMIN_EMAIL" EVENTSEAT_SMOKE_ADMIN_PASSWORD="$SEED_ADMIN_PASSWORD" \
-            python3 tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr | tee TestResults/docker-phase1-http-smoke.json
+            python3 tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr --record-persistence \
+            | tee TestResults/docker-phase1-http-smoke.json
       - name: Verify PostgreSQL data after recreating containers
         run: |
+          booking_ids="$(python3 - <<'PY'
+          import json
+          from uuid import UUID
+          with open("TestResults/docker-phase1-http-smoke.json", encoding="utf-8") as evidence:
+              booking = json.load(evidence)["booking"]
+          print(UUID(booking["order_id"]), UUID(booking["ticket_id"]))
+          PY
+          )"
+          read -r order_id ticket_id <<< "$booking_ids"
           smoke_account_id() {
             docker compose exec -T db psql -U eventseat -d eventseat -v ON_ERROR_STOP=1 -At <<'SQL'
           SELECT "Id" FROM "AspNetUsers" WHERE "Email" LIKE 'phase0-%@example.invalid';
           SQL
           }
+          smoke_booking() {
+            docker compose exec -T db psql -U eventseat -d eventseat -v ON_ERROR_STOP=1 -At \
+              -v "order_id=$order_id" -v "ticket_id=$ticket_id" <<'SQL'
+          SELECT o."UserId", o."Id", t."Id"
+          FROM "Orders" o JOIN "Tickets" t ON t."OrderId" = o."Id"
+          JOIN "AspNetUsers" u ON u."Id" = o."UserId"
+          WHERE o."Id" = :'order_id'::uuid AND t."Id" = :'ticket_id'::uuid;
+          SQL
+          }
           account_id="$(smoke_account_id)"
+          booking="$(smoke_booking)"
           test -n "$account_id"
+          test -n "$booking"
           docker compose down
           docker compose up --detach --no-build
           curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 --retry-max-time 60 --max-time 5 http://127.0.0.1:8080/health/ready
-          persisted_account_id="$(smoke_account_id)"
-          test "$persisted_account_id" = "$account_id"
-          echo 'Smoke account survived Compose down/up.' | tee TestResults/docker-persistence.txt
-      - name: Capture Compose diagnostics
+          test "$(smoke_account_id)" = "$account_id"
+          test "$(smoke_booking)" = "$booking"
+          EVENTSEAT_SMOKE_ADMIN_EMAIL="$SEED_ADMIN_EMAIL" EVENTSEAT_SMOKE_ADMIN_PASSWORD="$SEED_ADMIN_PASSWORD" \
+            python3 tests/smoke_phase1_http.py http://127.0.0.1:8080 \
+            --verify-persistence TestResults/docker-phase1-http-smoke.json | tee TestResults/docker-persistence.json
+          echo 'Smoke accounts, order, ticket and QR survived Compose down/up.'
+      - name: Capture Compose service states
         if: failure()
         run: |
           mkdir -p TestResults
-          docker compose ps --all | tee TestResults/compose-ps.txt
-          docker compose logs --no-color | tee TestResults/compose.log
+          docker compose ps --all --format '{{.Name}} {{.State}} {{.ExitCode}}' | tee TestResults/compose-ps.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -114,4 +150,7 @@ jobs:
           path: TestResults/
       - name: Remove CI containers and volume
         if: always()
-        run: docker compose down --volumes
+        run: |
+          if [ -n "$POSTGRES_PASSWORD" ]; then
+            docker compose down --volumes
+          fi

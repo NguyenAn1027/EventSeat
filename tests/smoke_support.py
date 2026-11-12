@@ -1,6 +1,7 @@
 """HTTP origin and cookie handling shared by the EventSeat smoke runners."""
 
 import http.cookiejar
+import os
 import urllib.parse
 import urllib.request
 
@@ -29,13 +30,19 @@ def origin_url(value):
     return f"{parsed.scheme}://{authority}"
 
 
-def smoke_origin(value):
+def smoke_origin(value, staging=False):
     try:
         base = origin_url(value)
-        if urllib.parse.urlsplit(base).hostname in LOOPBACK:
+        if staging:
+            approved = origin_url(os.environ.get("EVENTSEAT_SMOKE_STAGING_ORIGIN", ""))
+            if base.startswith("https://") and base == approved:
+                return base
+        elif urllib.parse.urlsplit(base).hostname in LOOPBACK:
             return base
     except ValueError:
         pass
+    if staging:
+        raise ValueError("use the HTTPS origin set in EVENTSEAT_SMOKE_STAGING_ORIGIN")
     raise ValueError("use an HTTP(S) loopback origin for the seeded demo app")
 
 
@@ -44,9 +51,28 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def client():
+class SameOriginRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, base):
+        self.origin = self.origin_of(base)
+
+    @staticmethod
+    def origin_of(url):
+        parsed, port = origin_parts(url)
+        return parsed.scheme, parsed.hostname, port
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            if self.origin_of(newurl) != self.origin:
+                return None
+        except ValueError:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def client(redirect_origin=None):
+    redirect = SameOriginRedirect(redirect_origin) if redirect_origin else NoRedirect()
     return urllib.request.build_opener(
         urllib.request.ProxyHandler({}),
         urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
-        NoRedirect(),
+        redirect,
     )

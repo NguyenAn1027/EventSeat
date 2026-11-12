@@ -6,6 +6,7 @@ Admin. The test creates demo users and archives its own event at the end.
 import argparse
 import base64
 import datetime
+import hashlib
 import html
 import json
 import os
@@ -15,6 +16,7 @@ import urllib.parse
 import urllib.request
 import uuid
 from html.parser import HTMLParser
+from pathlib import Path
 
 from smoke_support import client, smoke_origin
 
@@ -179,19 +181,50 @@ def check_admin_reports(base, guest, user, admin, event_id, show_id, order_path,
                 f"incorrect Admin report {metric}")
 
 
+def verify_persistence(base, admin, evidence):
+    try:
+        before = json.loads(evidence.read_text(encoding="utf-8"))
+        booking = before["booking"]
+        order_id = uuid.UUID(booking["order_id"])
+        ticket_id = uuid.UUID(booking["ticket_id"])
+        qr_digest = booking["qr_sha256"]
+        require(before["origin"] == base, "persistence evidence belongs to a different origin")
+        require(re.fullmatch(r"[0-9a-f]{64}", qr_digest), "invalid QR digest in persistence evidence")
+    except (OSError, KeyError, TypeError, ValueError):
+        raise SystemExit("EventSeat HTTP smoke failed: invalid persistence evidence") from None
+
+    ticket_path = f"/tickets/{ticket_id}"
+    order, _ = request(admin, base, f"/orders/{order_id}", 200)
+    require(f'href="{ticket_path}"' in order, "the original order no longer links to the original ticket")
+    png = ticket_qr(request(admin, base, ticket_path, 200)[0])
+    require(png is not None and hashlib.sha256(png).hexdigest() == qr_digest,
+            "the original QR image did not survive restart")
+    print(json.dumps({"origin": base, "order_and_ticket_persisted": True, "qr_matches": True}, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:5080")
     parser.add_argument("--require-qr", action="store_true", help="require configured QR signing and an image")
+    parser.add_argument("--staging", action="store_true", help="use the approved HTTPS staging origin")
+    persistence = parser.add_mutually_exclusive_group()
+    persistence.add_argument("--record-persistence", action="store_true", help="record test order and ticket IDs and QR digest")
+    persistence.add_argument("--verify-persistence", type=Path, help="verify the original order, ticket and QR after restart")
     args = parser.parse_args()
     try:
-        base = smoke_origin(args.base_url)
+        base = smoke_origin(args.base_url, args.staging)
     except ValueError as error:
         parser.error(str(error))
     admin_email = os.environ.get("EVENTSEAT_SMOKE_ADMIN_EMAIL")
     admin_password = os.environ.get("EVENTSEAT_SMOKE_ADMIN_PASSWORD")
     if not (admin_email and admin_password):
         parser.error("set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD")
+
+    if args.verify_persistence:
+        admin = client()
+        sign_in_admin(base, admin, admin_email, admin_password)
+        verify_persistence(base, admin, args.verify_persistence)
+        return
 
     checks = []
     guest, user, admin = client(), client(), client()
@@ -300,7 +333,7 @@ def main():
     request(user, base, "/api/holds", 409, json_body=payload, headers=new_key)
     checks.append("Checkout is atomic and replayable, and order details are restricted to Owner or Admin")
     ticket_path, png = check_tickets(base, guest, user, admin, other, order_path,
-                                    args.require_qr)
+                                    args.require_qr or args.record_persistence)
     remaining_hold = json.loads(request(user, base, "/api/holds", 201,
                                         json_body={"showtimeId": show_id, "seatIds": [seats[1]["id"]]},
                                         headers=new_key)[0])
@@ -330,7 +363,14 @@ def main():
     checks.append("Ticket history is scoped to its owner, and private ticket details remain available after archive")
     check_admin_reports(base, guest, user, admin, event_id, show_id, order_path, receipt)
     checks.append("Admin reports filter archived sales and count only the confirmed order, ticket and simulated total")
-    print(json.dumps({"origin": base, "passed": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
+    evidence = {"origin": base, "passed": len(checks), "checks": checks}
+    if args.record_persistence:
+        evidence["booking"] = {
+            "order_id": receipt["orderId"],
+            "ticket_id": ticket_path.rsplit("/", 1)[1],
+            "qr_sha256": hashlib.sha256(png).hexdigest(),
+        }
+    print(json.dumps(evidence, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
