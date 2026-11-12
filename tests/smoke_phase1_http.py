@@ -1,14 +1,16 @@
-"""Smoke test for Admin catalog, holds and checkout on a local demo app.
+"""Smoke test for Admin catalog, holds, checkout and tickets on a local demo app.
 
 Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
-Admin. The test creates a temporary User and archives its own event at the end.
+Admin. The test creates demo users and archives its own event at the end.
 """
 import argparse
+import base64
 import datetime
 import html
 import http.cookiejar
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -104,13 +106,50 @@ def confirm_order(base, guest, user, admin, public_path, hold, token):
     require("Đơn đã xác nhận" in detail and "175.000" in detail, "order detail did not show the snapshot price")
     request(admin, base, location, 200)
     request(other, base, location, 404)
-    return location
+    return location, other
+
+
+def ticket_qr(source):
+    match = re.search(r'src="data:image/png;base64,([A-Za-z0-9+/=]+)"', source)
+    return base64.b64decode(match.group(1), validate=True) if match else None
+
+
+def check_tickets(base, guest, user, admin, other, order_path, require_qr):
+    order, _ = request(user, base, order_path, 200)
+    link = re.search(r'href="(/tickets/[0-9a-f-]{36})"', order)
+    require(link, "order detail is missing the link to its ticket")
+    path = link.group(1)
+    history, _ = request(user, base, "/my-tickets", 200)
+    require(path in history and order_path in history, "owner history did not group the ticket under its order")
+    other_history, _ = request(other, base, "/my-tickets", 200)
+    require(path not in other_history and "Bạn chưa có vé nào." in other_history, "ticket leaked into another history")
+    request(guest, base, "/my-tickets", 302)
+    request(admin, base, "/my-tickets", 403)
+    request(guest, base, path, 302)
+    request(other, base, path, 404)
+    detail, _ = request(user, base, path, 200)
+    admin_detail, _ = request(admin, base, path, 200)
+    require("Vé ghế A1" in detail and "175.000" in detail and "(UTC+7)" in detail,
+            "ticket detail did not show its seat, snapshot price and Vietnam time")
+    png = ticket_qr(detail)
+    if png is not None:
+        require(png.startswith(b"\x89PNG\r\n\x1a\n"), "ticket QR is not a PNG")
+        require(ticket_qr(admin_detail) == png, "admin saw a different QR")
+        require(ticket_qr(request(user, base, path, 200)[0]) == png, "ticket QR changed on refresh")
+    else:
+        require(not require_qr, "ticket QR is required but the renderer did not return an image")
+        require('id="ticket-qr-error"' in detail and "Tải lại mã QR" in detail,
+                "ticket detail did not offer a retry when QR was unavailable")
+    require("eventseat:ticket:v1:" not in detail, "raw QR payload appeared in the page markup")
+    return path, png
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:5080")
-    base = parser.parse_args().base_url.rstrip("/")
+    parser.add_argument("--require-qr", action="store_true", help="require configured QR signing and an image")
+    args = parser.parse_args()
+    base = args.base_url.rstrip("/")
     url = urllib.parse.urlsplit(base)
     if (url.scheme not in {"http", "https"} or url.hostname not in {"localhost", "127.0.0.1", "::1"}
             or url.username or url.path or url.query or url.fragment):
@@ -228,7 +267,7 @@ def main():
             "public seat map did not project the active hold")
     checks.append("User holds a seat, replays the key, and restores the hold from current")
 
-    order_path = confirm_order(base, guest, user, admin, public_path, held, token)
+    order_path, other = confirm_order(base, guest, user, admin, public_path, held, token)
     booked_map = json.loads(request(guest, base, seat_map_path, 200)[0])
     require([seat["status"] for seat in booked_map["seats"]] == ["Booked", "Available"],
             "public seat map did not project the booked seat")
@@ -236,6 +275,7 @@ def main():
     new_key = {**headers, "Idempotency-Key": str(uuid.uuid4())}
     request(user, base, "/api/holds", 409, json_body=payload, headers=new_key)
     checks.append("Checkout is atomic and replayable, and order details are restricted to Owner or Admin")
+    ticket_path, png = check_tickets(base, guest, user, admin, other, order_path, args.require_qr)
     remaining_hold = json.loads(request(user, base, "/api/holds", 201,
                                         json_body={"showtimeId": show_id, "seatIds": [seats[1]["id"]]},
                                         headers=new_key)[0])
@@ -257,9 +297,12 @@ def main():
                                   headers=new_key, method="POST")
     require(json.loads(archived_confirm)["code"] == "HOLD_INVALID", "archived hold could be confirmed")
     request(user, base, order_path, 200)
+    require(ticket_path in request(user, base, "/my-tickets", 200)[0], "archive hid a confirmed ticket from history")
+    require(ticket_qr(request(user, base, ticket_path, 200)[0]) == png, "archive changed or hid the ticket QR")
     post(admin, base, admin_path + "/publish", 409, details)
     checks.append("Published structure cannot change; metadata can; Archive hides the event")
     checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")
+    checks.append("Ticket history is scoped to its owner, and private ticket details remain available after archive")
     print(json.dumps({"origin": base, "passed": len(checks), "checks": checks}, ensure_ascii=False, indent=2))
 
 

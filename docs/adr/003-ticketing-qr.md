@@ -4,10 +4,10 @@ Phase 3 chọn payload có chữ ký gắn với UUID ngẫu nhiên của Ticket
 
 ## Payload và khóa
 
-Mốc QR sẽ tạo payload có phiên bản, mã khóa (`kid`), TicketId và chữ ký HMAC-SHA-256. Dữ liệu ký có tiền tố riêng của EventSeat cho vé và định dạng chuẩn hóa theo phiên bản. Payload chỉ mang định danh ngẫu nhiên và thông tin kỹ thuật của chữ ký.
+Payload có dạng `eventseat:ticket:v1:{kid}:{ticketId}:{signature}`. Dữ liệu ký là phần UTF-8 trước dấu phân cách cuối cùng. TicketId dùng UUID chữ thường ở định dạng `D`. Chữ ký HMAC-SHA-256 dùng Base64URL. Payload chỉ mang định danh ngẫu nhiên và thông tin kỹ thuật của chữ ký.
 
-Dùng khóa bí mật ít nhất 32 byte ngẫu nhiên từ cấu hình bí mật của môi trường chạy. Các tiến trình phục vụ cùng môi trường dùng chung cấu hình và giữ khóa qua restart. Cùng TicketId và khóa cho ra cùng payload. Khi đổi khóa đang dùng, lần render tiếp theo ký bằng khóa mới và ghi `kid` tương ứng. Chính sách giữ khóa cũ để xác minh ảnh đã phát hành thuộc phạm vi soát vé nếu tính năng đó được bổ sung.
+`TicketQr:SigningKey` là Base64 của ít nhất 32 byte ngẫu nhiên từ cấu hình bí mật của môi trường chạy. `TicketQr:KeyId` là mã khóa dài 1–32 ký tự ASCII gồm chữ, số, gạch dưới hoặc gạch ngang. Các tiến trình phục vụ cùng môi trường dùng chung hai giá trị qua restart. Cùng TicketId, mã khóa và khóa cho ra cùng payload. Khi xoay khóa, đổi cả mã khóa và giá trị bí mật. Lần render tiếp theo ký bằng khóa mới. Chính sách giữ khóa cũ để xác minh ảnh đã phát hành thuộc phạm vi soát vé nếu tính năng đó được bổ sung.
 
 ## Hiển thị
 
-Mốc QR render ảnh sau commit trên trang chi tiết vé được kiểm tra quyền Owner/Admin. Lỗi render cho phép tải lại từ TicketId đã lưu. Log ghi mã lỗi và trace ID. Phạm vi MVP là mở lại và hiển thị vé điện tử như trong [PRD](../PRD.md).
+Trang chi tiết vé render PNG sau khi đọc vé đã commit và kiểm tra quyền Owner/Admin. Ảnh được nhúng trong trang `no-store`. Khi cấu hình thiếu hoặc render lỗi, trang vẫn hiện thông tin vé và nút tải lại. Log ghi mã lỗi và trace ID. Phạm vi MVP là mở lại và hiển thị vé điện tử như trong [PRD](../PRD.md).

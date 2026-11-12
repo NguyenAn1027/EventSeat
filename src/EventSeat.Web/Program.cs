@@ -35,7 +35,7 @@ builder.Services.ConfigureApplicationCookie(o =>
             return HoldErrorsAttribute.WriteAsync(context.HttpContext, 403, "USER_ROLE_REQUIRED", "Cần tài khoản có quyền User để đặt vé.");
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "text/plain; charset=utf-8";
-        return context.Response.WriteAsync("Bạn không có quyền quản trị sự kiện.");
+        return context.Response.WriteAsync("Bạn không có quyền truy cập trang này.");
     };
     o.Cookie.SameSite = SameSiteMode.Lax;
     o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
@@ -47,6 +47,7 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
 builder.Services.AddScoped<HoldService>();
 builder.Services.AddScoped<ConfirmService>();
+builder.Services.AddSingleton<TicketQrService>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
 

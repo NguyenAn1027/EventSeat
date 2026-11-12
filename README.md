@@ -155,6 +155,8 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 **Mốc checkout Phase 3** dùng lượt giữ ghế của Phase 2 để xác nhận giả lập, phát một vé mỗi ghế và mở trang chi tiết đơn. Gửi lại yêu cầu xác nhận trả về cùng đơn. [Hợp đồng API](docs/API.md).
 
+**Mốc vé Phase 3** thêm **Vé của tôi**, chi tiết vé và mã QR có chữ ký. Vé đã phát hành vẫn mở được sau khi sự kiện archive. [Định danh QR](docs/adr/003-ticketing-qr.md).
+
 ## 11. Chạy ứng dụng
 
 Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke dùng Python 3 và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
@@ -203,6 +205,19 @@ dotnet run --project src/EventSeat.Web --no-launch-profile -- --urls http://127.
 
 Lệnh `--initialize-database` chạy migration và seed trong Development hoặc Testing. Khi nâng cấp database Phase 0 ban đầu, chạy lại lệnh trên database hiện có để `EnforceInventoryVenue` điền `VenueId` và áp dụng hai khóa ngoại ghép. Migration `ProvisionAccountRoles` tạo các role `User`, `Admin` và gán `User` cho tài khoản chưa có role. Tài khoản đã đăng nhập có thể đăng nhập lại để nhận role mới. Nếu migration báo dữ liệu cũ lệch địa điểm, kiểm tra dữ liệu đã rollback và sửa dữ liệu trước khi thử lại. [Rà soát Phase 0](docs/PHASE0_REVIEW.md).
 
+### Cấu hình mã QR vé
+
+Giữ cùng mã khóa và khóa bí mật qua các lần restart. Tạo khóa một lần cho môi trường đang chạy. Với .NET CLI ở Development, lưu trong User Secrets.
+
+```powershell
+$ticketSigningKey = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+dotnet user-secrets set "TicketQr:KeyId" "local-v1" --project src/EventSeat.Web
+dotnet user-secrets set "TicketQr:SigningKey" "$ticketSigningKey" --project src/EventSeat.Web
+Remove-Variable ticketSigningKey
+```
+
+Với Compose, đặt `TICKET_QR_KEY_ID` và `TICKET_QR_SIGNING_KEY` trong `.env` local. Với cấu hình qua biến môi trường của app, dùng `TicketQr__KeyId` và `TicketQr__SigningKey`. Khi chưa cấu hình khóa hợp lệ, trang chi tiết vé hiển thị thông tin vé và nút tải lại mã QR.
+
 ### Demo quản trị Phase 1
 
 1. Đăng nhập bằng admin demo và tạo sự kiện **Nháp** trong **Quản trị sự kiện**.
@@ -220,7 +235,7 @@ python tests/smoke_http.py http://127.0.0.1:8080
 
 Smoke kiểm tra health, trang chủ và CSS, catalog và tìm kiếm, detail của sự kiện Published, Draft trả 404, đăng ký/đăng xuất/đăng nhập qua cookie và logout thiếu antiforgery trả 400. [Kịch bản demo trên trình duyệt](docs/DEMO_SCRIPT.md).
 
-Để kiểm tra luồng quản trị, giữ ghế và checkout, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau.
+Để kiểm tra luồng quản trị, giữ ghế, checkout và đọc vé, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau. Dùng `--require-qr` khi đã cấu hình khóa và muốn kiểm tra ảnh QR.
 
 ```sh
 python tests/smoke_phase1_http.py http://127.0.0.1:8080

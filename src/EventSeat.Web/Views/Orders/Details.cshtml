@@ -29,7 +29,7 @@
         @foreach (var seat in Model.Seats)
         {
             <li class="list-group-item d-flex justify-content-between gap-3">
-                <span>@seat.Label</span>
+                <a class="text-link" asp-controller="Tickets" asp-action="Details" asp-route-id="@seat.TicketId">Vé ghế @seat.Label</a>
                 <span>@seat.Price.ToString("N0", currency) ₫</span>
             </li>
         }

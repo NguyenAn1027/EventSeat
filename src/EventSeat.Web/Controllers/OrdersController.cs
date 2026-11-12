@@ -21,8 +21,8 @@ public sealed class OrdersController(ApplicationDbContext db) : Controller
         var order = await db.Orders.AsNoTracking().Where(o => o.Id == id && (admin || o.UserId == userId))
             .Select(o => new OrderDetails(o.Id, o.Hold.Showtime.Event.Title, o.Hold.Showtime.StartsAt,
                 o.Hold.Showtime.Venue.Name, o.Hold.Showtime.Venue.Address, o.ConfirmedAt, o.Total,
-                o.Hold.Items.OrderBy(i => i.ShowtimeSeat.Row).ThenBy(i => i.ShowtimeSeat.Column)
-                    .Select(i => new HeldSeat(i.ShowtimeSeatId, i.ShowtimeSeat.Label, i.PriceSnapshot)).ToList()))
+                o.Tickets.OrderBy(t => t.ShowtimeSeat.Row).ThenBy(t => t.ShowtimeSeat.Column)
+                    .Select(t => new OrderSeat(t.Id, t.ShowtimeSeat.Label, t.HoldItem.PriceSnapshot)).ToList()))
             .SingleOrDefaultAsync(ct);
         return order is null ? NotFound() : View(order);
     }

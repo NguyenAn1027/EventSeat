@@ -70,10 +70,17 @@ Hai phản hồi thành công có cùng cấu trúc `{orderId,total,confirmedAt,
 
 Chi tiết đơn yêu cầu cookie đăng nhập. Khách được chuyển tới form đăng nhập, tài khoản khác nhận `404`. Owner/Admin đọc được đơn sau khi đóng bán hoặc archive. Phản hồi chi tiết dùng `Cache-Control: no-store`.
 
-## Thiết kế các endpoint Phase 3 tiếp theo
+## Lịch sử vé và mã QR ở Phase 3
 
 | Method / route | Quyền | Kết quả |
 |---|---|---|
-| GET /my-tickets | User | Chỉ vé của mình |
-| GET /tickets/{id} | Owner/Admin | Vé + QR; không public PII |
+| GET /my-tickets?page=1 | User | HTML lịch sử vé của tài khoản, theo đơn mới nhất. Tối đa 12 đơn mỗi trang. Page ngoài 1–10.000 trả 400. |
+| GET /tickets/{id} | Owner/Admin | HTML chi tiết vé và QR PNG. Vé không tồn tại hoặc của tài khoản khác trả 404. |
+
+Khách được chuyển đến đăng nhập. Tài khoản thiếu role User nhận `403` ở lịch sử vé. Hai trang dùng `Cache-Control: no-store` và đọc được vé đã phát hành sau khi suất đóng bán hoặc sự kiện archive. QR được ký từ TicketId theo [ADR-003](adr/003-ticketing-qr.md). Khi cấu hình khóa hoặc bộ render gặp lỗi, trang chi tiết vẫn trả `200`, hiện vé và nút tải lại QR.
+
+## Thiết kế quản trị đơn ở Phase 3
+
+| Method / route | Quyền | Kết quả |
+|---|---|---|
 | GET /admin/orders, /admin/dashboard | Admin | Đơn, thống kê giả lập |

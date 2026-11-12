@@ -1,6 +1,10 @@
 @using EventSeat.Web.Modules.Accounts
 @if (User.Identity?.IsAuthenticated == true)
 {
+    @if (User.IsInRole(AccountRoles.User))
+    {
+        <a asp-controller="Tickets" asp-action="Index">Vé của tôi</a>
+    }
     @if (User.IsInRole(AccountRoles.Admin))
     {
         <a asp-controller="AdminEvents" asp-action="Index">Quản trị sự kiện</a>

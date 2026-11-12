@@ -332,14 +332,13 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         return new Sample(item.Id, show.Id, show.Seats.Select(s => s.Id).ToArray(), show.SalesCloseAt);
     }
 
-    private HttpClient NewClient() => fixture.Factory.CreateClient(new WebApplicationFactoryClientOptions
-    {
-        AllowAutoRedirect = false
-    });
+    private HttpClient NewClient(WebApplicationFactory<Program>? app = null) =>
+        (app ?? fixture.Factory).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-    private async Task<Session> SignIn(Sample show, string role = AccountRoles.User, string? existingEmail = null)
+    private async Task<Session> SignIn(Sample show, string role = AccountRoles.User, string? existingEmail = null,
+        WebApplicationFactory<Program>? app = null)
     {
-        var client = NewClient();
+        var client = NewClient(app);
         var email = existingEmail ?? $"{Guid.NewGuid():N}@example.invalid";
         if (role == AccountRoles.Admin && existingEmail is null)
         {

@@ -22,6 +22,7 @@ public sealed class Ticket
     public Guid OrderId { get; set; }
     public Order Order { get; set; } = null!;
     public Guid HoldId { get; set; }
+    public HoldItem HoldItem { get; set; } = null!;
     public Guid ShowtimeSeatId { get; set; }
     public ShowtimeSeat ShowtimeSeat { get; set; } = null!;
 }
@@ -29,5 +30,6 @@ public sealed class Ticket
 public sealed record OrderReceipt(Guid OrderId, decimal Total, DateTime ConfirmedAt, int TicketCount);
 public sealed record OrderConfirmation(OrderReceipt Receipt, bool Created);
 
+public sealed record OrderSeat(Guid TicketId, string Label, decimal Price);
 public sealed record OrderDetails(Guid Id, string EventTitle, DateTime StartsAt, string VenueName,
-    string VenueAddress, DateTime ConfirmedAt, decimal Total, IReadOnlyList<HeldSeat> Seats);
+    string VenueAddress, DateTime ConfirmedAt, decimal Total, IReadOnlyList<OrderSeat> Seats);

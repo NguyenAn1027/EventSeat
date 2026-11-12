@@ -1,0 +1,46 @@
+@model EventSeat.Web.Modules.Booking.TicketDetailsPage
+@using EventSeat.Web.Modules.Catalog
+@using System.Globalization
+@{
+    ViewData["Title"] = $"Vé ghế {Model.Ticket.SeatLabel}";
+    var ticket = Model.Ticket;
+    var currency = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<a class="back-link" asp-controller="Orders" asp-action="Details" asp-route-id="@ticket.OrderId">← Chi tiết đơn</a>
+<header class="page-heading">
+    <h1>Vé ghế @ticket.SeatLabel</h1>
+    <p class="mb-2">@ticket.EventTitle</p>
+    <span class="status-pill status-published">Đã phát hành</span>
+</header>
+
+<div class="row g-4 align-items-start">
+    <div class="col-12 col-lg-7">
+        <dl class="row mb-0">
+            <dt class="col-sm-4">Mã vé</dt>
+            <dd class="col-sm-8 text-break">@ticket.Id</dd>
+            <dt class="col-sm-4">Suất diễn</dt>
+            <dd class="col-sm-8">@VietnamTime.Format(ticket.StartsAt) (UTC+7)</dd>
+            <dt class="col-sm-4">Địa điểm</dt>
+            <dd class="col-sm-8">@ticket.VenueName<br />@ticket.VenueAddress</dd>
+            <dt class="col-sm-4">Giờ xác nhận</dt>
+            <dd class="col-sm-8">@VietnamTime.Format(ticket.ConfirmedAt) (UTC+7)</dd>
+            <dt class="col-sm-4">Giá vé</dt>
+            <dd class="col-sm-8">@ticket.Price.ToString("N0", currency) ₫</dd>
+        </dl>
+    </div>
+    <div class="col-12 col-lg-5">
+        <section class="showtimes" aria-labelledby="ticket-qr-heading">
+            <h2 id="ticket-qr-heading">Mã QR của vé</h2>
+            @if (Model.QrPng is string png)
+            {
+                <img id="ticket-qr-image" class="img-fluid d-block" src="data:image/png;base64,@png" alt="Mã QR vé ghế @ticket.SeatLabel" />
+            }
+            else
+            {
+                <p id="ticket-qr-error" role="status">Chưa hiển thị được mã QR. Bạn có thể tải lại để thử lại.</p>
+                <a class="btn btn-outline-dark" asp-action="Details" asp-route-id="@ticket.Id">Tải lại mã QR</a>
+            }
+        </section>
+    </div>
+</div>

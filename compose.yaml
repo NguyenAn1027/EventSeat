@@ -33,7 +33,10 @@ services:
     build: .
     ports:
       - "127.0.0.1:8080:8080"
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      TicketQr__KeyId: ${TICKET_QR_KEY_ID:-}
+      TicketQr__SigningKey: ${TICKET_QR_SIGNING_KEY:-}
     depends_on:
       init:
         condition: service_completed_successfully
