@@ -26,15 +26,15 @@ Các trang Identity mặc định về reset, quản lý và tự xóa tài kho�
 
 Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại); `User` đã đăng nhập nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất; mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published cho sửa tên, slug, thể loại, mô tả; khóa giờ, địa điểm, ghế và giá. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
 
-## Đã triển khai ở Phase 2 — sơ đồ và giữ ghế
+## Sơ đồ và giữ ghế
 
 | Method / route | Quyền | Kết quả |
 |---|---|---|
 | GET /api/showtimes/{id}/seats | Public | 200 với `serverNow` UTC và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
-| GET /api/holds/current?showtimeId=... | User | 200 với mảng các hold còn hiệu lực của tài khoản tại suất đó. Mảng rỗng khi không có hold, suất đã đóng bán hoặc sự kiện đã lưu trữ. |
+| GET /api/holds/current?showtimeId=... | User | 200 với mảng các hold còn hiệu lực, chưa có Order, của tài khoản tại suất đó. Mảng rỗng khi không có hold, suất đã đóng bán hoặc sự kiện đã lưu trữ. |
 | POST /api/holds | User + CSRF | JSON `{showtimeId,seatIds}` và header `Idempotency-Key` dạng UUID. 201 với `holdId`, `items[seatId,label,price]`, `total`, `expiresAt` và `serverNow`. |
 
-`seats[].id` và ID gửi trong `seatIds` đều là `ShowtimeSeat.Id`. Mã ghế, tọa độ và giá VND lấy từ inventory của suất. Danh sách sắp theo hàng rồi cột. Sơ đồ dùng cùng thời điểm PostgreSQL cho `serverNow`, kiểm tra đóng bán và trạng thái `Held` hoặc `Available`. Sơ đồ công khai chỉ hiện trạng thái ghế. Các phản hồi sơ đồ và giữ ghế dùng `Cache-Control: no-store`.
+`seats[].id` và ID gửi trong `seatIds` đều là `ShowtimeSeat.Id`. Mã ghế, tọa độ và giá VND lấy từ inventory của suất. Danh sách sắp theo hàng rồi cột. Sơ đồ dùng cùng thời điểm PostgreSQL cho `serverNow`, kiểm tra đóng bán và hạn giữ. Ghế có Ticket hiện `Booked`, sau đó xét `Held` và `Available`. Yêu cầu giữ mới có ghế `Booked` trả `409 SEAT_UNAVAILABLE`. Các phản hồi sơ đồ và giữ ghế dùng `Cache-Control: no-store`.
 
 POST nhận 1–8 ID phân biệt cùng suất. Máy chủ lấy chủ hold từ cookie đăng nhập và chụp giá từ inventory. Cả nhóm thành công hoặc giao dịch rollback. Hạn giữ là mốc sớm hơn giữa 5 phút sau khi lấy đủ khóa và giờ đóng bán. Gửi lại cùng key và cùng nhóm ghế, kể cả đổi thứ tự, trả `201` với cùng hold, giá và expiry, cùng `serverNow` mới. Sau expiry, replay vẫn trả hold cũ. Để giữ lại cần yêu cầu mới với key mới.
 
@@ -51,14 +51,29 @@ Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng
 
 Mỗi phần tử từ `current` có cùng cấu trúc với phản hồi POST. Trang chi tiết đọc lại `current` để khôi phục `holdId` hợp lệ trong URL. Khi URL thiếu ID hoặc hold không còn hiệu lực, người dùng chọn trong danh sách hold còn hạn của tài khoản. Đọc lại trạng thái và đổi tab giữ nguyên expiry.
 
-## Thiết kế các endpoint xác nhận và phát vé ở Phase 3
+## Checkout giả lập ở Phase 3
 
 | Method / route | Quyền | Payload / phản hồi |
 |---|---|---|
-| POST /api/holds/{id}/confirm | Owner + CSRF | Idempotency-Key; 201 order mới / 200 replay |
+| POST /api/holds/{id}/confirm | User sở hữu hold + CSRF | Gửi POST rỗng với `Idempotency-Key` là UUID và `RequestVerificationToken`. Trả `201` khi tạo đơn mới và `200` khi replay. |
 | GET /orders/{id} | Owner/Admin | HTML chi tiết, giá giả lập |
+
+Hai phản hồi thành công có cùng cấu trúc `{orderId,total,confirmedAt,ticketCount}`. `total` tính bằng VND từ HoldItems, `confirmedAt` là UTC tại thời điểm quyết định dưới khóa. `201` có header `Location` trỏ tới chi tiết đơn. Chủ hold gửi lại cùng key hoặc dùng key mới cho hold đã có đơn sẽ nhận cùng kết quả, kể cả sau expiry hoặc archive. Key mới được lưu trỏ về đơn đã có. API scope key theo tài khoản và operation.
+
+| HTTP | Mã lỗi |
+|---|---|
+| 400 | `VALIDATION_ERROR` khi key không hợp lệ hoặc có body, `CSRF_INVALID` khi thiếu hoặc sai antiforgery token |
+| 401 / 403 | `AUTH_REQUIRED` / `USER_ROLE_REQUIRED` |
+| 404 | `HOLD_NOT_FOUND` khi hold không tồn tại hoặc thuộc người khác |
+| 409 | `IDEMPOTENCY_PAYLOAD_MISMATCH` khi dùng lại key cho hold khác của mình. Với hold chưa có đơn, xét `HOLD_EXPIRED`, `SALES_CLOSED`, rồi `HOLD_INVALID` theo thứ tự. `HOLD_INVALID` bao gồm archive, sai pointer hoặc inventory không còn hợp lệ. |
+| 503 | `DATABASE_UNAVAILABLE`. Gửi lại cùng key. |
+
+Chi tiết đơn yêu cầu cookie đăng nhập. Khách được chuyển tới form đăng nhập, tài khoản khác nhận `404`. Owner/Admin đọc được đơn sau khi đóng bán hoặc archive. Phản hồi chi tiết dùng `Cache-Control: no-store`.
+
+## Thiết kế các endpoint Phase 3 tiếp theo
+
+| Method / route | Quyền | Kết quả |
+|---|---|---|
 | GET /my-tickets | User | Chỉ vé của mình |
 | GET /tickets/{id} | Owner/Admin | Vé + QR; không public PII |
 | GET /admin/orders, /admin/dashboard | Admin | Đơn, thống kê giả lập |
-
-`Booked` được tính khi có vé. Cùng hold confirm bằng key khác vẫn trả order cũ nếu đúng chủ. Confirm trả `404` khi tài khoản không phải chủ và `409 HOLD_EXPIRED` khi hold đã hết hạn.

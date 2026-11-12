@@ -27,12 +27,12 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/Identity/Account/Login";
     var redirectToLogin = o.Events.OnRedirectToLogin;
     o.Events.OnRedirectToLogin = context => HoldErrorsAttribute.Matches(context.Request)
-        ? HoldErrorsAttribute.WriteAsync(context.HttpContext, 401, "AUTH_REQUIRED", "Bạn cần đăng nhập để giữ ghế.")
+        ? HoldErrorsAttribute.WriteAsync(context.HttpContext, 401, "AUTH_REQUIRED", "Bạn cần đăng nhập để đặt vé.")
         : redirectToLogin(context);
     o.Events.OnRedirectToAccessDenied = context =>
     {
         if (HoldErrorsAttribute.Matches(context.Request))
-            return HoldErrorsAttribute.WriteAsync(context.HttpContext, 403, "USER_ROLE_REQUIRED", "Cần tài khoản có quyền User để giữ ghế.");
+            return HoldErrorsAttribute.WriteAsync(context.HttpContext, 403, "USER_ROLE_REQUIRED", "Cần tài khoản có quyền User để đặt vé.");
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "text/plain; charset=utf-8";
         return context.Response.WriteAsync("Bạn không có quyền quản trị sự kiện.");
@@ -46,6 +46,7 @@ builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
 builder.Services.AddScoped<HoldService>();
+builder.Services.AddScoped<ConfirmService>();
 builder.Services.AddProblemDetails();
 var app = builder.Build();
 

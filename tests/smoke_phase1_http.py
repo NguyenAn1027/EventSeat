@@ -1,4 +1,4 @@
-"""Smoke test for Phase 1 on a seeded local Development or Testing app.
+"""Smoke test for Admin catalog, holds and checkout on a local demo app.
 
 Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
 Admin. The test creates a temporary User and archives its own event at the end.
@@ -42,7 +42,7 @@ class HiddenInputs(HTMLParser):
 
 def require(condition, message):
     if not condition:
-        raise SystemExit(f"Phase 1 HTTP smoke failed: {message}")
+        raise SystemExit(f"EventSeat HTTP smoke failed: {message}")
 
 
 def client():
@@ -53,18 +53,18 @@ def client():
     )
 
 
-def request(session, base, path, status, fields=None, *, json_body=None, headers=None):
+def request(session, base, path, status, fields=None, *, json_body=None, headers=None, method=None):
     if json_body is None:
         data = None if fields is None else urllib.parse.urlencode(fields).encode()
     else:
         data = json.dumps(json_body).encode()
         headers = {"Content-Type": "application/json", **(headers or {})}
     try:
-        response = session.open(urllib.request.Request(base + path, data=data, headers=headers or {}), timeout=15)
+        response = session.open(urllib.request.Request(base + path, data=data, headers=headers or {}, method=method), timeout=15)
     except urllib.error.HTTPError as error:
         response = error
     except (urllib.error.URLError, TimeoutError):
-        raise SystemExit(f"Phase 1 HTTP smoke failed: could not reach {path}") from None
+        raise SystemExit(f"EventSeat HTTP smoke failed: could not reach {path}") from None
     with response:
         require(response.status == status, f"{path}: expected HTTP {status}, got {response.status}")
         return html.unescape(response.read().decode()), response.headers.get("Location", "")
@@ -74,6 +74,37 @@ def post(session, base, path, status, source, **fields):
     token = HiddenInputs(source).fields.get(TOKEN)
     require(token, f"missing antiforgery token before {path}")
     return request(session, base, path, status, {TOKEN: token, **fields})
+
+
+def confirm_order(base, guest, user, admin, public_path, hold, token):
+    confirm = f'/api/holds/{hold["holdId"]}/confirm'
+    headers = {"Idempotency-Key": str(uuid.uuid4()), "RequestVerificationToken": token}
+    request(guest, base, confirm, 401, method="POST")
+    request(user, base, confirm, 400, headers={"Idempotency-Key": headers["Idempotency-Key"]}, method="POST")
+
+    other = client()
+    email = f"checkout-smoke-{uuid.uuid4().hex}@example.invalid"
+    password = f"Smoke!1{uuid.uuid4().hex}"
+    registration, _ = request(other, base, REGISTER, 200)
+    post(other, base, REGISTER, 302, registration, **{
+        "Input.Email": email, "Input.Password": password, "Input.ConfirmPassword": password
+    })
+    other_detail, _ = request(other, base, public_path, 200)
+    other_headers = {**headers, "RequestVerificationToken": HiddenInputs(other_detail).fields[TOKEN]}
+    request(other, base, confirm, 404, headers=other_headers, method="POST")
+
+    created, location = request(user, base, confirm, 201, headers=headers, method="POST")
+    receipt = json.loads(created)
+    require(location == f'/orders/{receipt["orderId"]}' and receipt["total"] == hold["total"]
+            and receipt["ticketCount"] == len(hold["items"]), "unexpected checkout receipt")
+    require(receipt["confirmedAt"].endswith("Z"), "confirmation time is not UTC")
+    require(json.loads(request(user, base, confirm, 200, headers=headers, method="POST")[0]) == receipt,
+            "confirm replay returned a different receipt")
+    detail, _ = request(user, base, location, 200)
+    require("Đơn đã xác nhận" in detail and "175.000" in detail, "order detail did not show the snapshot price")
+    request(admin, base, location, 200)
+    request(other, base, location, 404)
+    return location
 
 
 def main():
@@ -197,6 +228,18 @@ def main():
             "public seat map did not project the active hold")
     checks.append("User holds a seat, replays the key, and restores the hold from current")
 
+    order_path = confirm_order(base, guest, user, admin, public_path, held, token)
+    booked_map = json.loads(request(guest, base, seat_map_path, 200)[0])
+    require([seat["status"] for seat in booked_map["seats"]] == ["Booked", "Available"],
+            "public seat map did not project the booked seat")
+    require(json.loads(request(user, base, current, 200)[0]) == [], "current returned a converted hold")
+    new_key = {**headers, "Idempotency-Key": str(uuid.uuid4())}
+    request(user, base, "/api/holds", 409, json_body=payload, headers=new_key)
+    checks.append("Checkout is atomic and replayable, and order details are restricted to Owner or Admin")
+    remaining_hold = json.loads(request(user, base, "/api/holds", 201,
+                                        json_body={"showtimeId": show_id, "seatIds": [seats[1]["id"]]},
+                                        headers=new_key)[0])
+
     details, _ = request(admin, base, admin_path, 200)
     require("status-published" in details and "Thêm suất diễn" not in details, "published Admin controls are wrong")
     request(admin, base, admin_path + f"/showtimes/{show_id}/edit", 409)
@@ -210,6 +253,10 @@ def main():
     request(guest, base, public_path, 404)
     request(guest, base, seat_map_path, 404)
     require(json.loads(request(user, base, current, 200)[0]) == [], "archived showtime returned an active hold")
+    archived_confirm, _ = request(user, base, f'/api/holds/{remaining_hold["holdId"]}/confirm', 409,
+                                  headers=new_key, method="POST")
+    require(json.loads(archived_confirm)["code"] == "HOLD_INVALID", "archived hold could be confirmed")
+    request(user, base, order_path, 200)
     post(admin, base, admin_path + "/publish", 409, details)
     checks.append("Published structure cannot change; metadata can; Archive hides the event")
     checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")

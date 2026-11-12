@@ -1,0 +1,41 @@
+@model EventSeat.Web.Modules.Booking.OrderDetails
+@using EventSeat.Web.Modules.Catalog
+@using System.Globalization
+@{
+    ViewData["Title"] = "Chi tiết đơn";
+    var currency = CultureInfo.GetCultureInfo("vi-VN");
+}
+
+<a class="back-link" asp-controller="Events" asp-action="Index">← Khám phá sự kiện</a>
+<header class="page-heading">
+    <h1>Đơn đã xác nhận</h1>
+    <p class="mb-0">@Model.EventTitle</p>
+</header>
+
+<dl class="row">
+    <dt class="col-sm-4">Mã đơn</dt>
+    <dd class="col-sm-8 text-break">@Model.Id</dd>
+    <dt class="col-sm-4">Suất diễn</dt>
+    <dd class="col-sm-8">@VietnamTime.Format(Model.StartsAt) (UTC+7)</dd>
+    <dt class="col-sm-4">Địa điểm</dt>
+    <dd class="col-sm-8">@Model.VenueName<br />@Model.VenueAddress</dd>
+    <dt class="col-sm-4">Giờ xác nhận</dt>
+    <dd class="col-sm-8">@VietnamTime.Format(Model.ConfirmedAt) (UTC+7)</dd>
+</dl>
+
+<section class="showtimes" aria-labelledby="order-seats">
+    <h2 id="order-seats">Ghế đã đặt</h2>
+    <ul class="list-group list-group-flush">
+        @foreach (var seat in Model.Seats)
+        {
+            <li class="list-group-item d-flex justify-content-between gap-3">
+                <span>@seat.Label</span>
+                <span>@seat.Price.ToString("N0", currency) ₫</span>
+            </li>
+        }
+    </ul>
+    <p class="mt-3 mb-0 d-flex justify-content-between gap-3">
+        <span>Tổng thanh toán giả lập</span>
+        <strong>@Model.Total.ToString("N0", currency) ₫</strong>
+    </p>
+</section>

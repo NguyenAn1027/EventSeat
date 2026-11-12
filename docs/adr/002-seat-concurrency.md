@@ -6,7 +6,7 @@ Trạng thái thiết kế cho Phase 2–3. Phase 2 triển khai giữ ghế, Ph
 
 Mỗi cặp (ShowtimeId, SeatId) có đúng một ShowtimeSeat được tạo sẵn lúc cấu hình suất. Dòng này không bị xóa khi hold hết hạn và là điểm khóa chung. UNIQUE(ShowtimeId,SeatId) chống tạo inventory trùng. Không khóa một dòng hold chưa tồn tại.
 
-Thiết kế phần bổ sung: SeatHold(Id,UserId,ShowtimeId,ExpiresAt,CreatedAt); HoldItem(HoldId,ShowtimeSeatId,PriceSnapshot); ShowtimeSeat.ActiveHoldId nullable; Order(Id,HoldId UNIQUE,UserId,Total,ConfirmedAt); Ticket(Id,ShowtimeSeatId UNIQUE,OrderId,TokenHash UNIQUE); IdempotencyRecord(UserId,Operation,Key UNIQUE,RequestHash,ResultId). Một hold chỉ một showtime, danh sách HoldItems và giá giữ bất biến. Validate showtime membership trong transaction, bổ sung composite FK nếu mapping cho phép để chặn tham chiếu chéo suất.
+Schema booking gồm SeatHold(Id,UserId,ShowtimeId,ExpiresAt,CreatedAt), HoldItem(HoldId,ShowtimeSeatId,PriceSnapshot), ShowtimeSeat.ActiveHoldId nullable, Order(Id,HoldId UNIQUE,UserId,Total,ConfirmedAt,Status), Ticket(Id,ShowtimeSeatId UNIQUE,OrderId,HoldId) và IdempotencyRecord với khóa (UserId,Operation,Key), RequestHash, ResultId. Một hold chỉ một showtime, danh sách HoldItems và giá giữ bất biến. FK ghép nối Ticket với Order và HoldItem để giới hạn vé vào đúng nhóm ghế của đơn.
 
 Không lưu ba cờ trạng thái độc lập. Trạng thái hiển thị là projection: có Ticket → Booked; chưa có Ticket và ActiveHoldId trỏ tới hold có ExpiresAt > dbNow → Held; còn lại → Available. Selected là UI; HeldByMe là projection quyền, không phải trạng thái DB riêng.
 
@@ -33,9 +33,9 @@ Không cần cron để tính đúng availability. Cleanup nếu thêm sau phả
 1. Auth/CSRF; claim confirm key, kiểm tra owner trước khi trả thông tin. Khóa event, showtime, hold, tất cả inventory của HoldItems theo thứ tự.
 2. Nếu Order với HoldId đã tồn tại và thuộc user → trả lại cùng Order; retry không được tạo đơn mới dù key khác. Nếu khác owner trả 404; không tiết lộ hold.
 3. Đọc tDecision sau khóa; hold còn hạn, suất còn mở, tất cả pointer vẫn là hold này, chưa có ticket, tổng tính từ HoldItems. Thiếu một ghế hoặc hết hạn → rollback/409 với mã lỗi ổn định.
-4. Insert Order + Ticket cho mỗi item, clear pointers, ghi result idempotency, commit. Tạo ảnh QR sau commit từ token ngẫu nhiên đã được lưu an toàn; QR render thất bại không rollback vé đã bán, có thể render lại.
+4. Insert Order + Ticket cho mỗi item, clear pointers, ghi result idempotency, commit. Ảnh QR được render sau commit từ định danh vé đã lưu. Nếu render lỗi, vé vẫn có thể mở lại.
 
-Token: sinh đủ entropy bằng cryptographic RNG; chỉ hash token trong bảng Ticket. Để hiển thị lại QR cho chủ sở hữu, cần payload được bảo vệ bằng ASP.NET Data Protection (lưu ciphertext) hoặc payload có chữ ký gắn TicketId ngẫu nhiên. Chốt một phương án trong ADR Ticketing trước code; không đặt raw token vào log. QR không thay quyền đọc thông tin vé.
+[ADR-003](003-ticketing-qr.md) chọn payload có chữ ký gắn TicketId ngẫu nhiên. Quyền đọc thông tin vé được kiểm tra phía server theo tài khoản.
 
 ## Vì sao các interleaving được xử lý
 
