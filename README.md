@@ -235,7 +235,7 @@ python tests/smoke_http.py http://127.0.0.1:8080
 
 Smoke kiểm tra health, trang chủ và CSS, catalog và tìm kiếm, detail của sự kiện Published, Draft trả 404, đăng ký/đăng xuất/đăng nhập qua cookie và logout thiếu antiforgery trả 400. [Kịch bản demo trên trình duyệt](docs/DEMO_SCRIPT.md).
 
-Để kiểm tra luồng quản trị, giữ ghế, checkout và đọc vé, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau. Dùng `--require-qr` khi đã cấu hình khóa và muốn kiểm tra ảnh QR.
+Để kiểm tra quản trị sự kiện, giữ ghế, checkout, đọc vé và dashboard, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` bằng thông tin admin demo trong môi trường local rồi chạy lệnh sau. Dùng `--require-qr` khi đã cấu hình khóa và muốn kiểm tra ảnh QR.
 
 ```sh
 python tests/smoke_phase1_http.py http://127.0.0.1:8080

@@ -8,6 +8,8 @@
     @if (User.IsInRole(AccountRoles.Admin))
     {
         <a asp-controller="AdminEvents" asp-action="Index">Quản trị sự kiện</a>
+        <a asp-controller="AdminOrders" asp-action="Index">Đơn hàng</a>
+        <a asp-controller="AdminOrders" asp-action="Dashboard">Dashboard</a>
     }
     <form asp-controller="Account" asp-action="Logout" method="post">
         <button class="btn btn-outline-dark btn-sm" type="submit">Đăng xuất</button>

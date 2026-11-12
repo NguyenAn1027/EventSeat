@@ -79,8 +79,15 @@ Chi tiết đơn yêu cầu cookie đăng nhập. Khách được chuyển tới
 
 Khách được chuyển đến đăng nhập. Tài khoản thiếu role User nhận `403` ở lịch sử vé. Hai trang dùng `Cache-Control: no-store` và đọc được vé đã phát hành sau khi suất đóng bán hoặc sự kiện archive. QR được ký từ TicketId theo [ADR-003](adr/003-ticketing-qr.md). Khi cấu hình khóa hoặc bộ render gặp lỗi, trang chi tiết vẫn trả `200`, hiện vé và nút tải lại QR.
 
-## Thiết kế quản trị đơn ở Phase 3
+## Quản trị đơn và dashboard ở Phase 3
 
 | Method / route | Quyền | Kết quả |
 |---|---|---|
-| GET /admin/orders, /admin/dashboard | Admin | Đơn, thống kê giả lập |
+| GET /admin/orders | Admin | Danh sách HTML của đơn Confirmed, 20 đơn mỗi trang, theo giờ xác nhận và mã đơn giảm dần. Liên kết tới `/orders/{id}`. |
+| GET /admin/dashboard | Admin | HTML hiển thị số đơn Confirmed, số vé thuộc các đơn đó và tổng doanh thu giả lập bằng VND. |
+
+Cả hai trang nhận bộ lọc tùy chọn `eventId` và `showtimeId` (UUID), `from` và `to` (ngày `YYYY-MM-DD`). Các điều kiện được áp dụng đồng thời. Khoảng ngày xác nhận tính theo giờ Việt Nam (UTC+7), gồm đầu ngày `from` và kết thúc trước đầu ngày sau `to`. Khi bỏ trống một ngày, giới hạn ở phía đó được bỏ qua. Các đơn đã xác nhận vẫn xuất hiện sau khi sự kiện được lưu trữ. Danh sách nhận thêm `page` (mặc định 1, tối đa 10.000).
+
+Bộ lọc sai định dạng, khoảng ngày đảo ngược hoặc số trang ngoài phạm vi trả `400`. Khách được chuyển đến đăng nhập, tài khoản thiếu role Admin nhận `403`. Hai trang dùng `Cache-Control: no-store`. Dashboard trả ba số 0 khi bộ lọc không khớp đơn nào.
+
+Dashboard lấy ba chỉ số trong cùng một câu lệnh PostgreSQL. Mỗi đơn đóng góp một lần vào số đơn và tổng tiền. Số vé được tính từ các vé thuộc những đơn đã lọc.

@@ -22,6 +22,7 @@
 .admin-list-row { padding: 18px 20px; }
 .admin-list-row + .admin-list-row { border-top: 1px solid var(--line); }
 .admin-list-text { min-width: 0; overflow-wrap: anywhere; }
+.admin-order-event-title { min-width: 12rem; max-width: 22rem; }
 .status-pill { flex: 0 0 auto; display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: .8rem; font-weight: 600; }
 .status-draft { background: #fff1c8; color: #624516; }
 .status-published { background: #e1f3dc; color: #1c5128; }
