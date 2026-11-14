@@ -159,7 +159,7 @@ Phân công sẽ được điều chỉnh dựa trên khối lượng công vi�
 
 ## 11. Chạy ứng dụng
 
-Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke dùng Python 3 và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
+Dùng .NET SDK 10 và PostgreSQL 17 cho CLI, hoặc Docker Engine/Desktop với Compose. HTTP smoke và Stress Lab dùng Python 3.10 trở lên và thư viện chuẩn. Chạy các lệnh tại thư mục chứa `EventSeat.slnx`.
 
 ### Docker Compose
 
@@ -255,7 +255,33 @@ dotnet test tests/EventSeat.Tests --no-build -c Release --logger trx --results-d
 
 Trong Bash, đặt hai biến với `export ConnectionStrings__DefaultConnection='...'` và `export EVENTSEAT_TEST_ADMIN_CONNECTION="$ConnectionStrings__DefaultConnection"`, rồi chạy cùng các lệnh `dotnet`. Giữ thông tin kết nối dev/test trong môi trường local hoặc user secrets.
 
-Workflow EventSeat CI chạy khi push lên `main` hoặc nhánh bàn giao Phase 0, và khi có pull request vào `main`. Job xUnit dùng PostgreSQL 17 với locale `C` và xuất TRX. Job Docker chạy hai bộ HTTP smoke, gồm luồng quản trị Phase 1, rồi kiểm tra tài khoản smoke vẫn còn sau khi tạo lại container. [Workflow](.github/workflows/ci.yml) · [Các lần chạy](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml).
+Workflow EventSeat CI chạy khi push lên `main` hoặc nhánh bàn giao Phase 0, và khi có pull request vào `main`. Job xUnit dùng PostgreSQL 17 với locale `C` và xuất TRX. Job Docker chạy hai bộ HTTP smoke và xuất JSON. Mỗi job sinh mật khẩu PostgreSQL lúc chạy. [Workflow](.github/workflows/ci.yml) · [Các lần chạy](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml).
+
+### Kiểm chứng Phase 4
+
+Dùng cluster PostgreSQL test riêng ở loopback với locale `C` và UTF-8. Fixture xUnit dùng role có quyền `CREATEDB`. Dành database riêng cho hai bộ HTTP smoke, Stress Lab và trình duyệt. Cấp mật khẩu và khóa QR qua cấu hình tiến trình hoặc kho bí mật ngoài clone. Giữ khóa QR và `KeyId` khi khởi động lại. [Chạy Stress Lab](docs/TEST_PLAN.md#stress-lab) · [Kịch bản Chrome](docs/DEMO_SCRIPT.md) · [Kết quả Phase 4](docs/TEST_RESULTS.md#kết-quả-phase-4).
+
+Để đối chiếu persistence trên bản Release local hoặc Compose, chạy smoke mở rộng với `--require-qr --record-persistence` và lưu JSON. Sau khi tạo lại web và PostgreSQL với cùng volume và khóa QR, chạy `--verify-persistence` với tệp JSON đó trên cùng origin. JSON chỉ lưu ID đơn/vé thử và SHA-256 của ảnh QR. CI còn đối chiếu ID tài khoản, đơn và vé bằng SQL qua `docker compose down` rồi `up`.
+
+### Smoke trên staging HTTPS
+
+Chọn một origin HTTPS đã được duyệt với DB PostgreSQL 17 riêng, persistent storage và dữ liệu tổng hợp. Ghi digest image Release đã thử, tạo snapshot DB, cấp thông tin kết nối qua secret store và tách quyền migration khỏi tiến trình web. Từ đúng nguồn ứng viên, tạo và rà soát script trước khi áp dụng trên DB staging bằng role migration.
+
+```powershell
+dotnet tool restore --tool-manifest dotnet-tools.json
+dotnet ef migrations script --idempotent --project src/EventSeat.Web --startup-project src/EventSeat.Web --output $eventSeatMigrationSql
+psql -X -w -v ON_ERROR_STOP=1 -f $eventSeatMigrationSql
+```
+
+Khởi tạo catalog và Admin demo trên DB staging tổng hợp bằng lần chạy rõ ràng `--initialize-database` với môi trường `Testing`. Cấp cấu hình seed riêng cho tiến trình init. Chạy web `Production` trên mạng riêng của ingress và cấu hình signing key ổn định. Nếu ingress kết thúc TLS, đặt `ReverseProxy__KnownAddress` bằng IP của proxy trực tiếp và để ingress ghi lại `X-Forwarded-Proto` theo scheme đã nhận. Kiểm tra chứng chỉ, chuyển hướng HTTP sang HTTPS, HSTS, cookie `Secure`/`HttpOnly` và `/health/ready` từ ngoài ingress trước khi chạy smoke giao dịch.
+
+```powershell
+$env:EVENTSEAT_SMOKE_STAGING_ORIGIN = $eventSeatApprovedHttpsOrigin
+python tests/smoke_http.py $eventSeatApprovedHttpsOrigin --staging
+python tests/smoke_phase1_http.py $eventSeatApprovedHttpsOrigin --staging --require-qr --record-persistence
+```
+
+Cấp `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` trong môi trường của smoke. Lưu kết quả theo SHA/digest và URL. Chạy lại kiểm tra persistence sau khi tạo lại web. Nếu rollout lỗi, quay về image trước với schema tương thích hoặc phục hồi snapshot staging, rồi xác minh lại readiness và smoke.
 
 ---
 

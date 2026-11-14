@@ -16,7 +16,7 @@ namespace EventSeat.Tests;
 
 public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture>
 {
-    private const string Password = "Phase2-Test!347";
+    private static readonly string Password = $"Fixture!1{Guid.NewGuid():N}";
     private const string Register = "/Identity/Account/Register";
     private const string Login = "/Identity/Account/Login";
     private readonly DatabaseFixture fixture;
@@ -64,6 +64,55 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         {
             foreach (var user in users) user?.Dispose();
         }
+    }
+
+    [Fact]
+    public async Task OneUserReclaimsAnExpiredHoldWhenTwoSessionsCompete()
+    {
+        var show = await CreateShowtime();
+        using var previousOwner = await SignIn(show);
+        using var first = await SignIn(show);
+        using var second = await SignIn(show);
+        var previous = await Reserve(previousOwner, show, show.Seats[0]);
+        await using var db = fixture.CreateContext();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "SeatHolds" SET "ExpiresAt" = clock_timestamp() WHERE "Id" = {previous.HoldId}
+            """);
+
+        var firstKey = Guid.NewGuid();
+        var secondKey = Guid.NewGuid();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = new[] { (User: first, Key: firstKey), (User: second, Key: secondKey) }
+            .Select(async attempt =>
+            {
+                await gate.Task;
+                using var response = await Post(attempt.User, show, attempt.Key, show.Seats[0]);
+                if (response.StatusCode == HttpStatusCode.Created)
+                    return (Hold: (HoldView?)await ReadHold(response), attempt.User.UserId, attempt.Key);
+
+                await Problem(response, HttpStatusCode.Conflict, "SEAT_UNAVAILABLE");
+                return (Hold: (HoldView?)null, attempt.User.UserId, attempt.Key);
+            }).ToArray();
+        gate.SetResult();
+
+        var winner = Assert.Single(await Task.WhenAll(attempts), attempt => attempt.Hold is not null);
+        var replacement = winner.Hold!;
+        var holds = await db.SeatHolds.Where(h => h.ShowtimeId == show.Id).Include(h => h.Items).ToListAsync();
+        Assert.Equal(2, holds.Count);
+        var oldHold = Assert.Single(holds, h => h.Id == previous.HoldId);
+        var newHold = Assert.Single(holds, h => h.Id == replacement.HoldId);
+        Assert.Equal(previousOwner.UserId, oldHold.UserId);
+        Assert.True(oldHold.ExpiresAt <= replacement.ServerNow);
+        Assert.Equal(winner.UserId, newHold.UserId);
+        Assert.Equal(show.Seats[0], Assert.Single(oldHold.Items).ShowtimeSeatId);
+        Assert.Equal(show.Seats[0], Assert.Single(newHold.Items).ShowtimeSeatId);
+        Assert.Equal(newHold.Id, (await db.ShowtimeSeats.FindAsync(show.Seats[0]))!.ActiveHoldId);
+        var claim = Assert.Single(await db.IdempotencyRecords
+            .Where(x => x.Operation == "CreateHold" && (x.Key == firstKey || x.Key == secondKey)).ToListAsync());
+        Assert.Equal(winner.Key, claim.Key);
+        Assert.Equal(winner.UserId, claim.UserId);
+        Assert.Equal(newHold.Id, claim.ResultId);
+        Assert.Empty(await Current(previousOwner, show));
     }
 
     [Fact]
@@ -249,20 +298,33 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         using var admin = await SignIn(sample, AccountRoles.Admin);
         using var anonymous = await guest.GetAsync($"/api/holds/current?showtimeId={sample.Id}");
         await Problem(anonymous, HttpStatusCode.Unauthorized, "AUTH_REQUIRED");
-        using var denied = await Post(admin, sample, Guid.NewGuid(), sample.Seats[0]);
+        var key = Guid.NewGuid();
+        using var anonymousRequest = new HttpRequestMessage(HttpMethod.Post, "/api/holds")
+        {
+            Content = JsonContent.Create(new HoldRequest(sample.Id, [sample.Seats[0]]))
+        };
+        anonymousRequest.Headers.Add("Idempotency-Key", key.ToString("D"));
+        using var anonymousPost = await guest.SendAsync(anonymousRequest);
+        await Problem(anonymousPost, HttpStatusCode.Unauthorized, "AUTH_REQUIRED");
+        using var denied = await Post(admin, sample, key, sample.Seats[0]);
         await Problem(denied, HttpStatusCode.Forbidden, "USER_ROLE_REQUIRED");
 
-        using var missingCsrf = await a.Client.PostAsJsonAsync("/api/holds", new HoldRequest(sample.Id, [sample.Seats[0]]));
+        using var missingCsrf = await Post(a with { Token = "" }, sample, key, sample.Seats[0]);
         await Problem(missingCsrf, HttpStatusCode.BadRequest, "CSRF_INVALID");
-        using var wrongCsrf = await Post(a with { Token = b.Token }, sample, Guid.NewGuid(), sample.Seats[0]);
+        using var wrongCsrf = await Post(a with { Token = b.Token }, sample, key, sample.Seats[0]);
         await Problem(wrongCsrf, HttpStatusCode.BadRequest, "CSRF_INVALID");
-        using var duplicate = await Post(a, sample, Guid.NewGuid(), sample.Seats[0], sample.Seats[0]);
+        using var duplicate = await Post(a, sample, key, sample.Seats[0], sample.Seats[0]);
         await Problem(duplicate, HttpStatusCode.BadRequest, "VALIDATION_ERROR");
         using var invalidKey = await Post(a, sample, Guid.Empty, sample.Seats[0]);
         await Problem(invalidKey, HttpStatusCode.BadRequest, "VALIDATION_ERROR");
         using var malformed = await a.Client.GetAsync("/api/holds/current?showtimeId=invalid");
         await Problem(malformed, HttpStatusCode.BadRequest, "VALIDATION_ERROR");
         Assert.Empty(await Current(a, sample));
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.SeatHolds.AnyAsync(h => h.ShowtimeId == sample.Id));
+        Assert.False(await db.HoldItems.AnyAsync(i => i.ShowtimeId == sample.Id));
+        Assert.False(await db.ShowtimeSeats.AnyAsync(s => s.ShowtimeId == sample.Id && s.ActiveHoldId != null));
+        Assert.False(await db.IdempotencyRecords.AnyAsync(r => r.Key == key));
     }
 
     [Theory]
@@ -368,7 +430,7 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         {
             Content = JsonContent.Create(new HoldRequest(show.Id, seats))
         };
-        request.Headers.Add("RequestVerificationToken", session.Token);
+        if (session.Token.Length > 0) request.Headers.Add("RequestVerificationToken", session.Token);
         request.Headers.Add("Idempotency-Key", key.ToString("D"));
         return await session.Client.SendAsync(request);
     }

@@ -44,6 +44,14 @@ Chỉ Development/Testing, có allow flag tắt mặc định và kiểm soát t
 
 Lưu version/commit, .NET/PG, cấu hình pool, số request, status counts, latency p50/p95/max, duration, exception type và truy vấn DB. Một lần chạy đạt không chứng minh mọi interleaving; TC02/03/07/08/10 vẫn cần riêng. Chưa có số liệu thì để Not run.
 
+Chạy bản Release đã publish trên Kestrel `127.0.0.1` với database mới có tên `eventseat_stress_<id>`, môi trường `Testing` và giá trị `Maximum Pool Size` đã ghi nhận. Dùng `--initialize-database` để chuẩn bị Admin demo và catalog. Trong shell của runner, đặt cùng `ASPNETCORE_ENVIRONMENT`, `PGPORT`, `PGDATABASE` và `PGUSER` cho đúng database. Cấp mật khẩu psql qua cấu hình tiến trình hoặc `PGPASSFILE`. Cấp `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` để runner tạo suất Published và chuẩn bị 50 phiên User.
+
+```powershell
+python tests/stress_holds_http.py http://127.0.0.1:5080 --allow-stress --psql $eventSeatPsql --revision $eventSeatRevision --dotnet $eventSeatDotnetVersion --pool-size 60
+```
+
+Giá trị `--pool-size` ghi cấu hình thực của Kestrel. Runner đo từ lúc gửi POST tới khi đọc xong phản hồi, lấy percentile theo thứ hạng `ceil(p × n)` và xuất JSON riêng với SQL kỳ vọng/thực tế. Audit đọc owner, hold còn hạn, HoldItem, pointer và đúng một key thắng trước confirm. Sau đó phiên thắng confirm và replay với cùng key, rồi SQL kiểm tra Order, Ticket, pointer đã xóa và kết quả idempotency. Dùng database mới cho lượt đo kế tiếp.
+
 SQL kiểm tra sau khi Phase 3 có bảng Orders và Tickets:
 
 ```sql

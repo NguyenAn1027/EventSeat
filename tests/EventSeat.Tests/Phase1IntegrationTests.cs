@@ -20,7 +20,7 @@ public sealed class Phase1IntegrationTests(DatabaseFixture fixture) : IClassFixt
     private const string Logout = "/Identity/Account/Logout";
     private const string Admin = "/admin/events";
     private const string AdminEmail = "phase1-admin@example.invalid";
-    private const string TestPassword = "Phase1-Test!347";
+    private static readonly string TestPassword = $"Fixture!1{Guid.NewGuid():N}";
     private const string ValidSeats = """[{"label":"A1","row":1,"column":1,"price":175000},{"label":"A2","row":1,"column":2,"price":250000}]""";
 
     [Theory]
@@ -50,6 +50,36 @@ public sealed class Phase1IntegrationTests(DatabaseFixture fixture) : IClassFixt
 
         var results = await new CatalogService(db).SearchAsync("ĐÊM NHẠC", item.Category, 1, default);
         Assert.Equal(item.Id, Assert.Single(results.Items).Id);
+    }
+
+    [Fact]
+    public async Task SearchTreatsQuotesAndMarkupAsText()
+    {
+        await using var db = fixture.CreateContext();
+        var fields = EventFields();
+        const string title = "QA O'Brien <em>Phase 4</em>";
+        var item = new Event
+        {
+            Id = Guid.NewGuid(), Title = title, Slug = fields["Slug"], Category = fields["Category"],
+            Description = fields["Description"], Status = PublicationStatus.Published
+        };
+        var decoy = new Event
+        {
+            Id = Guid.NewGuid(), Title = "QA Phase 4", Slug = fields["Slug"] + "-decoy", Category = item.Category,
+            Description = fields["Description"], Status = PublicationStatus.Published
+        };
+        db.Events.AddRange(item, decoy);
+        await db.SaveChangesAsync();
+
+        using var guest = NewClient();
+        var query = Uri.EscapeDataString("O'Brien <em>");
+        var category = Uri.EscapeDataString(item.Category);
+        var html = await guest.GetStringAsync($"/Events/Search?q={query}&category={category}");
+        Assert.Contains($"/Events/Details/{item.Id:D}", html);
+        Assert.DoesNotContain($"/Events/Details/{decoy.Id:D}", html);
+        Assert.Contains(title, WebUtility.HtmlDecode(html));
+        Assert.Contains("&lt;em&gt;Phase 4&lt;/em&gt;", html);
+        Assert.DoesNotContain("<em>Phase 4</em>", html);
     }
 
     [Theory]

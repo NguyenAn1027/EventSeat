@@ -1,13 +1,14 @@
 """Exercise a seeded local Development or Testing app, creating one demo user."""
 
 import argparse
-import http.cookiejar
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from html.parser import HTMLParser
+
+from smoke_support import client as new_client, smoke_origin
 
 
 class AntiforgeryToken(HTMLParser):
@@ -39,8 +40,8 @@ def request(client, base, path, *, fields=None, expected_status=200):
         response = client.open(base + path, data=data, timeout=15)
     except urllib.error.HTTPError as error:
         response = error
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise SystemExit(f"HTTP smoke failed: {path}: {error}") from None
+    except (urllib.error.URLError, TimeoutError):
+        raise SystemExit(f"HTTP smoke failed: could not reach {path}") from None
     with response:
         require(response.status == expected_status,
                 f"{path} returned HTTP {response.status}, expected {expected_status}")
@@ -50,12 +51,14 @@ def request(client, base, path, *, fields=None, expected_status=200):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("base_url", nargs="?", default="http://127.0.0.1:5080")
-    base = parser.parse_args().base_url.rstrip("/")
-    url = urllib.parse.urlsplit(base)
-    if url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1"):
-        parser.error("use an HTTP(S) loopback URL for the seeded demo app")
+    parser.add_argument("--staging", action="store_true", help="use the approved HTTPS staging origin")
+    args = parser.parse_args()
+    try:
+        base = smoke_origin(args.base_url, args.staging)
+    except ValueError as error:
+        parser.error(str(error))
 
-    client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    client = new_client(redirect_origin=base)
     checks = []
     for path, status in (("/health/live", "alive"), ("/health/ready", "ready")):
         require(json.loads(request(client, base, path)).get("status") == status,

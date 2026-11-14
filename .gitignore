@@ -22,6 +22,7 @@ publish/
 *.sln.iml
 
 # Test results
+**/__pycache__/
 TestResults/
 **/TestResults/
 *.coverage
