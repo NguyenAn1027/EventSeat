@@ -1,59 +1,54 @@
-# ADR-002 — Giao thức giữ và xác nhận ghế
+# ADR-002 · Giữ ghế và xác nhận đơn đồng thời
 
-Trạng thái thiết kế cho Phase 2–3. Phase 2 triển khai giữ ghế, Phase 3 triển khai xác nhận và phát vé. Gói Phase 0 chưa có booking và chưa chạy Stress Lab. Initial migration Phase 0 chỉ có catalog, inventory và Identity. Quyết định này phải được kiểm chứng bằng PostgreSQL integration tests trước khi xem là hoàn tất.
+**Quyết định đã áp dụng.** Mỗi ghế của một suất có một dòng `ShowtimeSeats` được tạo trước khi mở bán. Mọi yêu cầu tranh cùng ghế đều có thể khóa dòng này, kể cả khi chưa ai từng giữ ghế.
 
-## Dữ liệu và invariant
+## Trạng thái được suy ra như thế nào?
 
-Mỗi cặp (ShowtimeId, SeatId) có đúng một ShowtimeSeat được tạo sẵn lúc cấu hình suất. Dòng này không bị xóa khi hold hết hạn và là điểm khóa chung. UNIQUE(ShowtimeId,SeatId) chống tạo inventory trùng. Không khóa một dòng hold chưa tồn tại.
+1. Có vé gắn với ghế của suất → `Booked`.
+2. Chưa có vé và `ActiveHoldId` trỏ tới lượt giữ có `ExpiresAt > dbNow` → `Held`.
+3. Các trường hợp còn lại → `Available`.
 
-Schema booking gồm SeatHold(Id,UserId,ShowtimeId,ExpiresAt,CreatedAt), HoldItem(HoldId,ShowtimeSeatId,PriceSnapshot), ShowtimeSeat.ActiveHoldId nullable, Order(Id,HoldId UNIQUE,UserId,Total,ConfirmedAt,Status), Ticket(Id,ShowtimeSeatId UNIQUE,OrderId,HoldId) và IdempotencyRecord với khóa (UserId,Operation,Key), RequestHash, ResultId. Một hold chỉ một showtime, danh sách HoldItems và giá giữ bất biến. FK ghép nối Ticket với Order và HoldItem để giới hạn vé vào đúng nhóm ghế của đơn.
+Một con trỏ còn lưu sau khi hết hạn không khiến ghế bị giữ vĩnh viễn. Giao dịch tiếp theo có thể nhận lại ghế. Trình duyệt dùng thông tin chủ lượt giữ để hiển thị “Tôi đang giữ”.
 
-Không lưu ba cờ trạng thái độc lập. Trạng thái hiển thị là projection: có Ticket → Booked; chưa có Ticket và ActiveHoldId trỏ tới hold có ExpiresAt > dbNow → Held; còn lại → Available. Selected là UI; HeldByMe là projection quyền, không phải trạng thái DB riêng.
+## Khi hai người cùng chọn ghế A1
 
-Khi confirm, trong cùng transaction: insert Order, insert Tickets, clear ActiveHoldId của tất cả ghế. Invariant bổ sung: inventory đã có ticket thì ActiveHoldId phải null. Kiểm thử SQL điều này. Unique ticket là chốt chặn chống trùng cuối; việc không đồng thời có live hold/ticket phụ thuộc **mọi đường ghi tuân giao thức khóa**. FK/UNIQUE riêng không chống được một writer tùy ý bỏ qua service. Không cấp API CRUD trực tiếp cho inventory/holds/tickets; tài khoản app dùng quyền tối thiểu. Nếu cần chống cả direct SQL ngoài service, phải bổ sung constraint trigger kiểm tra chéo trong migration và test; không tuyên bố Phase 0 đã có bảo vệ đó.
+```mermaid
+sequenceDiagram
+    participant A as Người A
+    participant DB as PostgreSQL
+    participant B as Người B
+    A->>DB: Khóa dòng A1 để giữ
+    B->>DB: Yêu cầu khóa cùng dòng A1
+    Note over B,DB: B chờ A kết thúc giao dịch
+    A->>DB: Ghi lượt giữ và ActiveHoldId, commit
+    DB-->>A: Giữ thành công (201)
+    DB-->>B: Đọc lại A1 đã có lượt giữ còn hạn
+    Note over B,DB: Từ chối toàn bộ nhóm ghế của B (409)
+```
 
-## Thứ tự khóa và thời gian
+Ví dụ giả định A lấy khóa trước và hoàn tất giao dịch. Nếu A rollback, B có thể giữ ghế khi các điều kiện còn lại đều hợp lệ.
 
-Isolation READ COMMITTED, explicit row locks. Mọi mutation booking: (1) khóa Event FOR SHARE để trạng thái Published không đổi giữa kiểm tra và commit; (2) khóa Showtime FOR SHARE để chặn sửa cấu trúc; (3) nếu thao tác hold đã tồn tại, khóa SeatHold FOR UPDATE; (4) khóa inventory bằng SELECT ... ORDER BY Id FOR UPDATE trong PostgreSQL. Không dựa vào thứ tự Guid.CompareTo của C# để giả định trùng thứ tự uuid trong DB. Admin đổi trạng thái hoặc cấu trúc lấy Event FOR UPDATE rồi Showtime FOR UPDATE theo cùng thứ tự; chỉ sửa cấu trúc ở Draft. Archive chặn hold/confirm mới sau khi archive commit; hold chưa confirm trở nên không dùng được, không tạo vé/thu tiền. Những giao dịch đã giữ Event FOR SHARE được quyết định trước archive. Vé đã xác nhận vẫn có thể xem trong MyTickets. Một request chỉ một showtime. Không lồng transaction, không gọi HTTP/QR renderer bên trong transaction.
+## Thứ tự xử lý
 
-Sau khi đã lấy đủ khóa, gọi `SELECT clock_timestamp()` một lần thành tDecision. Không dùng CURRENT_TIMESTAMP/now() làm mốc kiểm tra sau chờ khóa vì chúng gắn với đầu transaction. Quy tắc biên: ExpiresAt > tDecision còn hiệu lực; bằng nhau là hết hạn. Confirm được chấp nhận tại điểm kiểm tra dưới khóa, có thể commit vài mili giây sau expiry; đây là ngữ nghĩa đã định nghĩa, không hứa commit xong trước expiry. Set timeout ngắn để không giữ khóa kéo dài.
-
-## Giữ ghế
-
-1. Auth, CSRF, 1–8 unique seat IDs, một showtime, key hợp lệ; lấy user từ claims. Canonical hash payload gồm operation/showtime/sorted seat IDs.
-2. Claim idempotency row bằng unique (UserId,Operation,Key) trong transaction. Retry cùng key/hash trả cùng kết quả đã commit, không gia hạn; cùng key khác payload → 409. Request đồng thời cùng key chờ kết quả unique, đọc lại sau khi giao dịch kia commit. Lỗi trước commit rollback cả claim; không để record Pending vĩnh viễn.
-3. Khóa event, showtime và inventory như trên; kiểm tra suất Published, sales còn mở; đủ số dòng thuộc suất, chưa có ticket, chưa có hold còn hạn. Nếu một ghế không đạt, rollback toàn bộ, trả 409; không giữ một phần.
-4. Tạo hold expiry = min(tDecision + 5 phút, SalesCloseAt), HoldItems bất biến, gắn ActiveHoldId. Hold cũ hết hạn giữ lại lịch sử; không sửa owner cũ, không xóa bừa cả nhóm ghế.
-5. Lưu idempotency result và commit; trả 201 + holdId, expiresAt, serverNow và tổng tiền server. QR chưa liên quan bước này.
-
-Không cần cron để tính đúng availability. Cleanup nếu thêm sau phải khóa cùng thứ tự và chỉ clear pointer khi **vẫn đúng holdId cũ**, không clear ghế vừa được người khác giữ.
-
-## Xác nhận
-
-1. Auth/CSRF; claim confirm key, kiểm tra owner trước khi trả thông tin. Khóa event, showtime, hold, tất cả inventory của HoldItems theo thứ tự.
-2. Nếu Order với HoldId đã tồn tại và thuộc user → trả lại cùng Order; retry không được tạo đơn mới dù key khác. Nếu khác owner trả 404; không tiết lộ hold.
-3. Đọc tDecision sau khóa; hold còn hạn, suất còn mở, tất cả pointer vẫn là hold này, chưa có ticket, tổng tính từ HoldItems. Thiếu một ghế hoặc hết hạn → rollback/409 với mã lỗi ổn định.
-4. Insert Order + Ticket cho mỗi item, clear pointers, ghi result idempotency, commit. Ảnh QR được render sau commit từ định danh vé đã lưu. Nếu render lỗi, vé vẫn có thể mở lại.
-
-[ADR-003](003-ticketing-qr.md) chọn payload có chữ ký gắn TicketId ngẫu nhiên. Quyền đọc thông tin vé được kiểm tra phía server theo tài khoản.
-
-## Vì sao các interleaving được xử lý
-
-| Tranh chấp | Kết quả theo giao thức |
+| Thao tác | Các bước trong giao dịch |
 |---|---|
-| Hai request giữ một ghế | Request thứ hai chờ cùng inventory; sau commit nhìn thấy hold còn hạn và 409 |
-| Confirm và reclaim tại expiry | Cùng inventory tuần tự hóa; confirm kiểm tra lại clock/pointer sau chờ; một bên thành công, bên kia conflict |
-| Confirm hai lần | Lock hold + Order.HoldId UNIQUE; trả một order; Ticket inventory UNIQUE bảo vệ phụ |
-| Refresh/multi-tab | GET đọc hold server; không mutation/không gia hạn; tab cũ confirm bị kiểm tra lại |
-| Hai giỏ [A1,A2] và [A2,A1] | Khóa inventory theo cùng thứ tự; hạn chế deadlock; tất cả hoặc không |
-| Exception giữa ghi Order và Tickets | Transaction rollback tất cả; retry cùng key an toàn |
-| Hold sau khi đã bán | Kiểm tra Ticket dưới inventory lock → 409 |
-| Admin sửa sơ đồ khi đang bán | Published không sửa cấu trúc; showtime lock phối hợp với booking; FK RESTRICT |
+| Tạo lượt giữ | Khóa chia sẻ sự kiện và suất bằng `FOR SHARE`. Khóa các dòng ghế bằng `ORDER BY "Id" FOR UPDATE`. Đọc `clock_timestamp()` sau khi có khóa, kiểm tra trạng thái bán, vé và lượt giữ còn hạn. Ghi `SeatHolds`, `HoldItems`, giá và con trỏ ghế. |
+| Xác nhận | Khóa sự kiện, suất, lượt giữ rồi danh sách ghế. Nếu đã có đơn của chủ lượt giữ, trả lại kết quả đó. Khi tạo đơn mới, kiểm tra hạn và từng con trỏ, cộng giá từ `HoldItems`, ghi đơn, phát vé và xóa con trỏ trong cùng giao dịch. |
+| Hủy giữ | Khóa lượt giữ, kiểm tra chủ sở hữu và từ chối nếu đã có đơn. Chỉ xóa con trỏ còn trỏ tới lượt đó. Rút hạn về thời điểm hiện tại nếu lượt giữ còn hiệu lực. |
 
-Deadlock/serialization/lock timeout vẫn có thể xảy ra do DB, admin hoặc thay đổi code. Retry bounded toàn transaction với cùng idempotency key cho lỗi được phân loại; không biến mọi lỗi thành 409. Commit không rõ kết quả do mất mạng → tra key/order bằng kết nối mới, không mù quáng tạo lại.
+Giao dịch giữ tối đa 8 ghế cùng suất và chỉ thành công khi toàn bộ nhóm hợp lệ. Thứ tự khóa thống nhất giảm khả năng hai giao dịch chờ nhau khi người dùng chọn ghế theo thứ tự khác nhau. Hạn giữ bằng `min(thời điểm quyết định + 5 phút, SalesCloseAt)`.
 
-## Giới hạn
+## Gửi lại sau khi mất kết nối
 
-Không booking cancellation/refund/resale trong MVP; vì vậy unique ticket toàn đời theo inventory phù hợp. Khi bổ sung hủy vé phải xem lại uniqueness/status, không lén đổi thành unique riêng hai bảng. Rate limit chống chiếm ghế là backlog chất lượng, không thay transaction. PostgreSQL là điểm đồng bộ duy nhất; nhiều instance app vẫn phải dùng cùng DB. Chưa có số liệu throughput/latency.
+`BookingTransaction` dùng mức cô lập `ReadCommitted`. Với thao tác tạo và xác nhận, bản ghi chống xử lý lặp có khóa gồm tài khoản, loại thao tác và `Idempotency-Key`. Máy chủ lưu dấu băm của yêu cầu và ID kết quả cùng giao dịch. Danh sách ghế được sắp trước khi tính dấu băm.
 
-Nguồn: https://www.postgresql.org/docs/17/explicit-locking.html ; https://www.postgresql.org/docs/17/functions-datetime.html ; https://www.postgresql.org/docs/17/transaction-iso.html .
+- Cùng khóa và cùng nội dung trả lại kết quả cũ. Gửi lại lượt giữ đã hết hạn không gia hạn ghế.
+- Cùng khóa nhưng thay nội dung trả `409 IDEMPOTENCY_PAYLOAD_MISMATCH`.
+- Xác nhận cùng một lượt giữ bằng khóa mới vẫn trả đơn đã có. `Orders.HoldId` và `Tickets.ShowtimeSeatId` có ràng buộc duy nhất.
+- Giao dịch tạo và xác nhận đặt giới hạn chờ khóa 2 giây, giới hạn câu lệnh 6 giây và tối đa 3 lần thử cho lỗi có thể thử lại.
+
+## Giới hạn và kiểm tra
+
+Ràng buộc duy nhất ngăn phát hai vé cùng ghế. Để bảo đảm ghế đã bán cũng không còn lượt giữ hiện hành, mọi đường ghi phải tuân thủ quy tắc cập nhật con trỏ. [Kiểm tra SQL](../../tests/stress_holds_audit.sql) và [kế hoạch kiểm thử](../TEST_PLAN.md) đối chiếu các điều kiện này.
+
+Mã nguồn gồm [BookingTransaction](../../src/EventSeat.Web/Modules/Booking/BookingTransaction.cs), [HoldService](../../src/EventSeat.Web/Modules/Booking/HoldService.cs) và [ConfirmService](../../src/EventSeat.Web/Modules/Booking/ConfirmService.cs).

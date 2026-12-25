@@ -11,3 +11,7 @@
 docs
 tests
 TestResults
+
+output
+evidence
+**/*.trx

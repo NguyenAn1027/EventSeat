@@ -1,13 +1,30 @@
-# ADR-003 — Định danh QR của vé
+# ADR-003 · Mã vé và kiểm soát vào cửa
 
-Phase 3 chọn payload có chữ ký gắn với UUID ngẫu nhiên của Ticket, theo phương án trong [ADR-002](002-seat-concurrency.md). Migration xác nhận lưu TicketId ngay khi phát vé. Ticket dùng được cho lịch sử và sơ đồ ghế ngay sau commit.
+**Quyết định đã áp dụng.** Mỗi vé có một ID riêng. Ứng dụng tạo QR từ ID của vé đã phát hành và ghi lần sử dụng đầu tiên vào `Tickets.CheckedInAt`. Tính hợp lệ của mã và trạng thái sử dụng vé là hai bước kiểm tra riêng.
 
-## Payload và khóa
+## Từ vé đến mã QR
 
-Payload có dạng `eventseat:ticket:v1:{kid}:{ticketId}:{signature}`. Dữ liệu ký là phần UTF-8 trước dấu phân cách cuối cùng. TicketId dùng UUID chữ thường ở định dạng `D`. Chữ ký HMAC-SHA-256 dùng Base64URL. Payload chỉ mang định danh ngẫu nhiên và thông tin kỹ thuật của chữ ký.
+Sau khi kiểm tra quyền chủ vé hoặc Admin, [TicketsController](../../src/EventSeat.Web/Controllers/TicketsController.cs) yêu cầu [TicketQrService](../../src/EventSeat.Web/Modules/Booking/TicketQrService.cs) tạo ảnh PNG. Trang vé nhúng ảnh dưới dạng dữ liệu Base64. Nút **Sao chép mã check-in** lấy chuỗi văn bản theo yêu cầu từ `GET /tickets/{id}/qr-payload`.
 
-`TicketQr:SigningKey` là Base64 của ít nhất 32 byte ngẫu nhiên từ cấu hình bí mật của môi trường chạy. `TicketQr:KeyId` là mã khóa dài 1–32 ký tự ASCII gồm chữ, số, gạch dưới hoặc gạch ngang. Các tiến trình phục vụ cùng môi trường dùng chung hai giá trị qua restart. Cùng TicketId, mã khóa và khóa cho ra cùng payload. Khi xoay khóa, đổi cả mã khóa và giá trị bí mật. Lần render tiếp theo ký bằng khóa mới. Chính sách giữ khóa cũ để xác minh ảnh đã phát hành thuộc phạm vi soát vé nếu tính năng đó được bổ sung.
+Định dạng hiện tại là `eventseat:ticket:v1:{keyId}:{ticketId}:{signature}`. Phần chữ ký dùng HMAC-SHA256 trên nội dung đứng trước chữ ký và mã hóa Base64URL. Mã chứa định danh vé, không chứa email hay mật khẩu.
 
-## Hiển thị
+Máy chủ dùng một cặp cấu hình `TicketQr:KeyId` và `TicketQr:SigningKey`. Nếu thiếu khóa, trang vẫn hiển thị thông tin vé cùng lựa chọn tải lại. Khi thay khóa, mã đã sao chép trước đó có thể không còn được chấp nhận. Giữ nguyên cấu hình khi thử khởi động lại.
 
-Trang chi tiết vé render PNG sau khi đọc vé đã commit và kiểm tra quyền Owner/Admin. Ảnh được nhúng trong trang `no-store`. Khi cấu hình thiếu hoặc render lỗi, trang vẫn hiện thông tin vé và nút tải lại. Log ghi mã lỗi và trace ID. Phạm vi MVP là mở lại và hiển thị vé điện tử như trong [PRD](../PRD.md).
+## Tại cửa
+
+[AdminCheckInController](../../src/EventSeat.Web/Controllers/AdminCheckInController.cs) kiểm tra mã rồi chạy phép cập nhật có điều kiện bên trong giao dịch.
+
+```sql
+UPDATE "Tickets"
+SET "CheckedInAt" = clock_timestamp()
+WHERE "Id" = @ticketId AND "CheckedInAt" IS NULL;
+```
+
+| Điều kiện | Kết quả |
+|---|---|
+| Không xác minh được mã | `invalid` |
+| Mã hợp lệ nhưng thiếu vé trong database | `not_found` |
+| Cập nhật được đúng một dòng | `ok`, hiển thị thông tin ghế và giờ vào cửa |
+| Vé đã có giờ sử dụng | `already_used`, giữ nguyên thời điểm đầu tiên |
+
+Hai nhân viên cùng gửi một mã sẽ cùng kiểm tra điều kiện trên một dòng. Chỉ giao dịch đầu tiên ghi được thời gian khi ô đó còn trống. Vì người có bản sao QR có thể trình mã trước chủ vé, hãy dùng dữ liệu thử và tránh đưa mã vé còn hiệu lực vào ảnh minh họa công khai.

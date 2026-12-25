@@ -1,38 +1,18 @@
-# ADR-001 — Stack và kiến trúc
+# ADR-001 · Một ứng dụng MVC và một cơ sở dữ liệu
 
-Ngày: 10/11/2026. Trạng thái: chọn làm baseline kỹ thuật; IDE hai thành viên và hosting cần xác minh.
+**Quyết định đã áp dụng.** EventSeat dùng ASP.NET Core MVC 10 cho trang khách hàng, trang quản trị và API. Mọi giao dịch đặt vé sử dụng PostgreSQL 17.
 
-## Quyết định
+## Vì sao chọn cách này?
 
-Dùng .NET 10 LTS, ASP.NET Core MVC, Razor, C#, PostgreSQL 17, EF Core 10/Npgsql 10, Identity, Bootstrap 5, Fetch. Một web process và một database; tổ chức module Catalog, Booking, Ticketing, Administration trong một web project, phần shared persistence rõ ràng. Tests là project riêng. Chưa dùng MediatR, generic repository, event bus hay nhiều assembly chỉ để đủ tầng.
+Danh mục cần HTML có thể mở trực tiếp bằng URL. Khi người dùng thay bộ lọc, cùng logic truy vấn có thể trả riêng danh sách thẻ sự kiện. Với sơ đồ ghế, trình duyệt cần cập nhật trạng thái từng ghế và đồng hồ nên API trả JSON. Cách kết hợp Razor với Fetch cho phép dùng chung phiên Identity và quy tắc kiểm tra quyền.
 
-Nền tảng được chọn là .NET 10 LTS. Đối chiếu phiên bản SDK được pin với bảng tương thích Visual Studio của Microsoft khi cài đặt. Có thể dùng VS Code hoặc Cursor với .NET CLI. Visual Studio 2019 trong đề cương 2023 là công cụ tham khảo.
+Đặt vé có một yêu cầu khác. Hai phiên độc lập phải thống nhất ai được giữ ghế, ngay cả khi mỗi phiên gửi yêu cầu tới một tiến trình web khác nhau. Một giao dịch PostgreSQL có thể khóa ghế và ghi cả đơn lẫn vé. Khóa trong bộ nhớ của một tiến trình chỉ điều phối các luồng trong tiến trình đó.
 
-PostgreSQL 17 là lựa chọn bảo thủ cho đồ án, không tuyên bố là major mới nhất. Không dùng tính năng riêng PG18 để giảm điều kiện host. Container .NET 10 + PG17, database có persistent volume; production cần HTTPS, secrets, backup, healthcheck và migration một lần trước rollout. Chưa chọn nhà cung cấp hay mua hosting.
+## Hệ quả
 
-## So sánh
+- EF Core quản lý ánh xạ, migration và truy vấn thông thường. Các thao tác phụ thuộc thứ tự khóa và giờ quyết định dùng SQL PostgreSQL trong cùng giao dịch.
+- Các bài kiểm thử tích hợp chạy với PostgreSQL thật để kiểm tra khóa dòng, ràng buộc và thời gian. Chạy riêng kiểm thử logic trong bộ nhớ sẽ bỏ qua các hành vi này.
+- Sơ đồ ghế lấy dữ liệu định kỳ. Người xem có thể thấy trạng thái cũ giữa hai lần tải. Máy chủ kiểm tra lại khi giữ và xác nhận.
+- [Compose](../../compose.yaml) tách quá trình khởi tạo khỏi web. PostgreSQL dùng volume riêng, còn tiến trình web nhận cấu hình QR khi chạy.
 
-| Phương án | Lợi ích | Chi phí / quyết định |
-|---|---|---|
-| MVC + Razor + JS | Một solution, auth cookie cùng origin, dễ giải thích request, đủ AJAX/seat map | Chọn; JS tương tác ghế vẫn cần viết cẩn thận |
-| React + API riêng | Tách UI độc lập, ecosystem component lớn | Thêm build/auth/API state/CORS; chưa có lợi ích đủ lớn với MVP |
-| Microservices | Deploy module độc lập | Transaction xuyên dịch vụ không phù hợp 2 SV; loại |
-| Modular monolith | Module có trách nhiệm, dùng transaction cùng DB | Kỷ luật tránh controller truy cập dữ liệu booking tùy ý; chọn |
-| SQL Server | Tích hợp .NET tốt | PostgreSQL đáp ứng lock/transaction, dễ chạy container đa nền tảng; giữ PG |
-
-## Package và môi trường
-
-Giữ major ASP.NET/EF/Npgsql tương thích 10; pin phiên bản cụ thể trong csproj, kiểm tra restore/build và audit trước merge. global.json cho SDK 10, không dùng preview. Docker image major là cấu hình phát triển; trước deploy đóng băng digest/patch đã chạy smoke. Tests dùng xUnit; Playwright chỉ thêm khi có flow browser thực.
-
-Kết quả đã kiểm chứng trên gói Phase 0 được ghi riêng. [Trạng thái bàn giao](../PROJECT_STATE.md).
-
-## Hệ quả và câu hỏi vấn đáp
-
-Controller kiểm tra input/HTTP/auth; service giữ nghiệp vụ; EF/SQL làm persistence; View chỉ render. Modular monolith là cách tổ chức module, MVC là mẫu presentation, không phải hai kiến trúc loại trừ nhau. EF không tự loại bỏ race condition; ADR-002 định nghĩa giao thức khóa rõ ràng.
-
-Nguồn đối chiếu:
-- https://dotnet.microsoft.com/en-us/platform/support/policy
-- https://learn.microsoft.com/en-us/dotnet/core/porting/versioning-sdk-msbuild-vs
-- https://www.npgsql.org/efcore/release-notes/10.0.html
-- https://www.nuget.org/packages/Npgsql.EntityFrameworkCore.PostgreSQL/10.0.3
-- https://www.postgresql.org/docs/17/explicit-locking.html
+Xem [kiến trúc](../ARCHITECTURE.md), [phiên bản SDK](../../global.json) và [các gói NuGet](../../src/EventSeat.Web/EventSeat.Web.csproj).

@@ -1,33 +1,41 @@
-# UI và wireframe MVP
+# Luồng giao diện
 
-Personas/journeys: PRD.md. Thiết kế ưu tiên đọc rõ, chọn ghế chính xác, phục hồi lỗi. Gói Phase 0 có Home, danh sách, chi tiết và giao diện Identity mặc định. Bảng dưới đây mô tả bố cục đích, gồm các màn hình dự kiến cho những phase sau.
+Các ảnh dưới đây chụp từ EventSeat chạy trên Chrome với dữ liệu mẫu, ở trạng thái chưa đăng nhập.
 
-| Trang | Bố cục desktop | Mobile / trạng thái |
-|---|---|---|
-| Home | Nav → hero/trải nghiệm → CTA khám phá → giới thiệu | Một cột, CTA rõ, không nút đặt vé giả khi chưa có booking |
-| Listing | Heading → search/category → cards → pagination | Form dọc, cards một cột; loading/empty/error có live region |
-| Detail | Nội dung bên trái, suất/giá bên phải | Nội dung rồi suất; chưa mở bán thì hiển thị thông báo |
-| Seat selection | Thông tin suất → stage → lưới ghế; sidebar giỏ/giá/countdown/giữ | Lưới trong vùng cuộn riêng, summary cố định không che ghế; mã ghế và màu trạng thái |
-| Checkout | Order summary + expiresAt; xác nhận giả lập | Một CTA, ngăn double-click để UX, idempotency ở server mới bảo vệ dữ liệu |
-| My Tickets | Danh sách vé theo đơn; mở QR chi tiết | QR đủ tương phản/kích thước, quyền owner, empty/error rõ |
-| Login/Register | Form label, validation summary | Keyboard, autocomplete thích hợp; không tự tạo Admin |
-| Admin | Nav → metric cards → table + filters → edit form | Table cuộn có nhãn; doanh thu luôn ghi giả lập |
+## Khám phá sự kiện
 
-## Design tokens
+Từ trang chủ, chọn **Khám phá sự kiện** để tới danh mục. Người dùng có thể nhập tên, chọn thể loại, khoảng giá, ngày diễn và thứ tự sắp xếp. Mỗi thẻ cho biết tình trạng mở bán, lịch và mức giá khởi điểm.
 
-Paper #F7F7F0, ink #18352E, lime #D9F877; body Arial/system sans; spacing 8/16/24/32; card radius 16; primary CTA nền tối hoặc lime với chữ tối. Không dùng màu làm tín hiệu duy nhất. Available: viền + mã ghế; Selected: nền đậm + dấu chọn; Held: màu hổ phách + khóa; Booked: xám + không khả dụng; HeldByMe: nhãn của bạn.
+![Danh mục với bộ lọc và ba thẻ sự kiện mẫu](images/events.png)
 
-Seat buttons dùng aria-label gồm mã, giá, trạng thái; focus rõ và keyboard thao tác được. Thông báo conflict phải nêu mã ghế; cập nhật polling không giật focus. Countdown tính từ offset serverNow/expiresAt, đồng bộ lại khi tab visible; 0 chỉ tắt nút phía UI, server vẫn là nơi quyết định.
+[events.js](../src/EventSeat.Web/wwwroot/js/events.js) yêu cầu HTML từ `/Events/Search` và cập nhật vùng kết quả. [EventsController](../src/EventSeat.Web/Controllers/EventsController.cs) dùng cùng dịch vụ truy vấn cho cả trang và danh sách trả về qua Fetch.
 
-## Wireframe luồng ghế bằng vùng chức năng
+## Xem suất và chọn ghế
 
-| Vùng | Nội dung | Tương tác / lỗi |
-|---|---|---|
-| Header | Sự kiện, suất, địa điểm | Đổi suất làm rõ giỏ hiện tại |
-| Legend | Trống / đang giữ / đã đặt / đã chọn | Luôn hiển thị trên mobile |
-| Stage + grid | Row/column từ snapshot | Click/keyboard chọn; max 8; không gửi tọa độ thay inventory ID |
-| Summary | Ghế, đơn giá, tổng | Giữ tất cả hoặc không; giá sau hold là giá server |
-| Timer | Còn mm:ss + trạng thái kết nối | Mất mạng báo chưa đồng bộ, không khẳng định còn ghế |
-| CTA | Giữ ghế / sang checkout | Loading rõ, 409 cập nhật sơ đồ, hết hạn chọn lại |
+Trang chi tiết đặt lịch diễn, địa điểm và mức giá cạnh phần mô tả. Sân khấu nằm phía trên sơ đồ để người dùng định hướng. Mỗi ghế có mã, giá và trạng thái bằng chữ.
 
-Đây là wireframe cấu trúc, chưa phải mockup tất cả trang. Không xây toàn bộ UI trước khi API hold/confirm và acceptance tests thống nhất.
+![Sự kiện Đêm nhạc dưới ánh đèn với sáu hàng ghế và ba mức giá](images/seats.png)
+
+| Chú thích trên sơ đồ | Ý nghĩa |
+|---|---|
+| Trống | Có thể chọn. Máy chủ sẽ kiểm tra lại ở bước giữ ghế. |
+| Đang chọn | Lựa chọn tạm trong trình duyệt. Người khác vẫn có thể giữ trước. |
+| Tôi đang giữ | Tài khoản hiện tại có lượt giữ còn hiệu lực. |
+| Người khác giữ | Ghế đang thuộc lượt giữ của một tài khoản khác. |
+| Đã đặt | Vé đã được phát hành cho ghế này. |
+
+Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nhập tài khoản User, chọn tối đa 8 ghế và nhấn **Giữ ghế**. Kiểm tra tổng tiền cùng thời gian còn lại. Chọn **Hủy giữ ghế** nếu muốn trả ghế.
+
+[seat-map.js](../src/EventSeat.Web/wwwroot/js/seat-map.js) lên lịch tải lại trạng thái mỗi 4 giây và cập nhật đồng hồ mỗi giây. Nếu mất phản hồi khi xác nhận, dùng **Gửi lại xác nhận** để kiểm tra kết quả. Khi tải lại trang, chọn lượt giữ còn hạn trong mục **Ghế bạn đang giữ**.
+
+## Nhận vé và vào cửa
+
+Sau khi xác nhận, mở chi tiết đơn hoặc **Vé của tôi**. Chọn vé theo ghế, dùng **Sao chép mã check-in** và dán vào biểu mẫu Check-in trong phiên Admin. Mã có chữ ký khác với ID vé hiển thị trên trang.
+
+Nhân viên đối chiếu tên sự kiện, giờ diễn, ghế và kết quả. Nếu vé đã dùng, trang hiển thị thời điểm sử dụng đầu tiên. Xem [các trạng thái trả về](adr/003-ticketing-qr.md).
+
+## Quản trị
+
+- **Sự kiện** cho phép chuẩn bị suất và sơ đồ khi còn nháp. Sau khi công bố, thông tin mô tả vẫn chỉnh được nhưng cấu trúc chỗ ngồi được khóa.
+- **Đơn hàng** và **Dashboard** dùng bộ lọc ngày xác nhận theo giờ Việt Nam. Muốn đối chiếu doanh thu, đặt cùng điều kiện trên hai trang và lưu ý CSV xuất tối đa 5.000 đơn.
+- **Stress Lab** mô phỏng nhiều giao dịch tranh cùng ghế trong một phiên Admin. [Kế hoạch kiểm thử](TEST_PLAN.md) mô tả cách thử với nhiều phiên độc lập.

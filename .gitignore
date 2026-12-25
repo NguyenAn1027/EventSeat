@@ -63,3 +63,12 @@ dist/
 *.bak
 *.swp
 *~
+
+# EventSeat local runtimes, private archives and generated reports
+/.local/
+/.tools/
+/output/
+/evidence/
+/docs/evidence/
+/docs/REVIEW_*.md
+*.trx

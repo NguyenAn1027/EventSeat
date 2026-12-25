@@ -1,74 +1,59 @@
-# Test plan
+# Cách kiểm thử EventSeat
 
-## Phase 0 hiện thực
+## 1. Build và xUnit trên PostgreSQL
 
-xUnit kiểm tra timezone rollover; integration với PostgreSQL thật tạo database tên random, migrate từ rỗng, seed rồi drop đúng DB đó. Kiểm tra Published-only/search/detail, query validation, seed lặp, UNIQUE inventory, CHECK price, CSRF logout và các route chính. Dùng `ConnectionStrings__DefaultConnection` cho ứng dụng và `EVENTSEAT_TEST_ADMIN_CONNECTION` cho fixture có quyền `CREATEDB` trên server test cách ly. [Kết quả thực tế](TEST_RESULTS.md).
-
-HTTP smoke chạy trên Kestrel với dữ liệu demo để kiểm tra catalog và luồng Identity qua cookie/antiforgery. Job Docker kiểm tra Compose khởi động và dữ liệu PostgreSQL còn sau khi tạo lại containers.
-
-## Kiểm thử giữ ghế Phase 2 và kịch bản xác nhận Phase 3
-
-Phase 2 dùng HoldIntegrationTests cho tranh ghế qua HTTP với 2 và 50 phiên, hết hạn hoặc đóng bán khi chờ khóa, rollback nhóm, replay key, quyền User, CSRF, archive và FK cùng suất. HTTP smoke kiểm tra thêm luồng giữ ghế và đọc lại hold trên Kestrel. Các ca cần Order, Ticket hoặc QR thuộc Phase 3.
-
-| ID | Kịch bản | Kỳ vọng |
-|---|---|---|
-| TC01 | 50 user/session, 50 HTTP hold cùng 1 ghế trống, barrier chung | 1x201, 49x409, 0x5xx; đúng 1 pointer, 1 hold còn hạn và 1 kết quả idempotency |
-| TC02 | Hold hết hạn rồi 2 user reclaim | Đúng một hold mới; owner/expiry/pointer mới nhất |
-| TC03 | Confirm đối đầu reclaim sát expiry, cả hai thứ tự khóa | Tối đa một bên thắng, không ticket+live hold cùng ghế |
-| TC04 | Owner confirm trước/bằng/sau expiry | Chỉ > tDecision hợp lệ; đúng boundary; clock đọc sau khóa |
-| TC05 | User khác đọc current ở cùng suất hoặc confirm hold theo ID | Current chỉ trả hold của tài khoản đó hoặc mảng rỗng. Confirm của Phase 3 trả 404. DB không thay đổi. |
-| TC06 | Sửa đồng hồ browser, payload giá, refresh/multi-tab/offline | Không gia hạn, tiền từ server, phục hồi đúng hold |
-| TC07 | 2 confirm cùng hold, cùng và khác key | Một order, mỗi ghế một ticket; replay cùng order |
-| TC08 | Nhiều ghế trong đó một ghế bận/sai suất/trùng ID | Toàn bộ rollback; invalid 400 hoặc conflict 409 theo contract |
-| TC09 | Cùng key khác payload; mất response sau commit | 409 mismatch; retry trả đúng kết quả đã commit |
-| TC10 | Inject failure sau Order, giữa Tickets, trước commit | Không partial order/ticket; pointer giữ nguyên; retry thành công khi hợp lệ |
-| TC11 | Hold ghế đã có ticket | 409; không active hold trên ghế đã bán |
-| TC12 | Admin sửa/xóa Published đang có hold/ticket | Từ chối mutation cấu trúc, không mất lịch sử |
-| TC13 | Anonymous/role thường gọi admin; CSRF; IDOR vé | 401/403/404/400 đúng contract, không thay đổi DB |
-| TC14 | XSS payload, SQL payload, request validation | Encode/parameterize, không thực thi; lỗi rõ ràng |
-| TC15 | QR token guess/đơn tăng dần, truy cập ticket khác | Không đọc được thông tin vé; token không trong log |
-| TC16 | DB mất kết nối/lock timeout/deadlock | Không giả 409 nghiệp vụ cho mọi lỗi; rollback và retry bounded |
-| TC17 | UTC/server timezone khác nhau, seed x2, mobile 375px | Hiển thị UTC+7 đúng ngày; không duplicate; thao tác được |
-
-Test biên expiry không dùng sleep 5 phút: fixture đặt expiry quá khứ/tương lai dưới kiểm soát; riêng ca chờ khóa phải tạo transaction giữ lock rồi release qua barrier, verify request dùng thời gian sau chờ. Cấm chỉnh production DB để test.
-
-## Kiểm thử quản trị đơn Phase 3
-
-- PostgreSQL qua xUnit kiểm tra hai đơn có ba vé và tổng 600.000 ₫ sau khi archive, đối chiếu với SQL đếm đơn, đếm vé và cộng tiền riêng. Fixture có đơn ở đúng đầu ngày Việt Nam, ngay trước đầu ngày và đúng đầu ngày kế tiếp. Kiểm tra thêm sự kiện khác, hai suất cùng sự kiện, kết quả rỗng, phân trang khi trùng thời điểm xác nhận và quyền truy cập.
-- HTTP smoke trên Kestrel xác nhận một đơn, archive sự kiện, rồi kiểm tra quyền và cả hai trang với bộ lọc khớp. Giá trị mong đợi là 1 đơn, 1 vé và 175.000 ₫. Lượt giữ ghế chưa xác nhận không được tính.
-- Trên trình duyệt, đăng nhập Admin, chọn sự kiện và suất, đặt khoảng ngày, mở dashboard từ danh sách và kiểm tra bộ lọc đi theo liên kết. Mở chi tiết đơn rồi quay lại, xóa bộ lọc và kiểm tra ở chiều rộng 375 px.
-
-## Stress Lab
-
-Chỉ Development/Testing, có allow flag tắt mặc định và kiểm soát truy cập. 50 user thật/test auth sessions khác nhau, CSRF hợp lệ, HTTP tới chính app, một DB test thật. Chuẩn bị 1 showtime mở bán/1 ghế trống, dùng async barrier bắt đầu; không dùng cùng idempotency key cho mọi user, không gọi service tuần tự rồi vẽ chart.
-
-Lưu version/commit, .NET/PG, cấu hình pool, số request, status counts, latency p50/p95/max, duration, exception type và truy vấn DB. Một lần chạy đạt không chứng minh mọi interleaving; TC02/03/07/08/10 vẫn cần riêng. Chưa có số liệu thì để Not run.
-
-Chạy bản Release đã publish trên Kestrel `127.0.0.1` với database mới có tên `eventseat_stress_<id>`, môi trường `Testing` và giá trị `Maximum Pool Size` đã ghi nhận. Dùng `--initialize-database` để chuẩn bị Admin demo và catalog. Trong shell của runner, đặt cùng `ASPNETCORE_ENVIRONMENT`, `PGPORT`, `PGDATABASE` và `PGUSER` cho đúng database. Cấp mật khẩu psql qua cấu hình tiến trình hoặc `PGPASSFILE`. Cấp `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` để runner tạo suất Published và chuẩn bị 50 phiên User.
+Dùng .NET SDK 10 và PostgreSQL 17. Chạy tại thư mục gốc trong PowerShell. Dùng một PostgreSQL kiểm thử riêng với quyền `CREATEDB` và thay thông tin kết nối mẫu. Fixture tạo database tên ngẫu nhiên, chạy migration, tạo dữ liệu thử và dọn database sau khi hoàn tất.
 
 ```powershell
-python tests/stress_holds_http.py http://127.0.0.1:5080 --allow-stress --psql $eventSeatPsql --revision $eventSeatRevision --dotnet $eventSeatDotnetVersion --pool-size 60
+$env:ConnectionStrings__DefaultConnection = 'Host=127.0.0.1;Port=5432;Database=postgres;Username=TEST_USER;Password=TEST_PASSWORD'
+$env:EVENTSEAT_TEST_ADMIN_CONNECTION = $env:ConnectionStrings__DefaultConnection
+dotnet restore EventSeat.slnx
+dotnet build EventSeat.slnx -c Release --no-restore
+dotnet test tests/EventSeat.Tests -c Release --no-build --logger "trx;LogFileName=eventseat.trx" --results-directory TestResults
 ```
 
-Giá trị `--pool-size` ghi cấu hình thực của Kestrel. Runner đo từ lúc gửi POST tới khi đọc xong phản hồi, lấy percentile theo thứ hạng `ceil(p × n)` và xuất JSON riêng với SQL kỳ vọng/thực tế. Audit đọc owner, hold còn hạn, HoldItem, pointer và đúng một key thắng trước confirm. Sau đó phiên thắng confirm và replay với cùng key, rồi SQL kiểm tra Order, Ticket, pointer đã xóa và kết quả idempotency. Dùng database mới cho lượt đo kế tiếp.
+Cả hai biến đều cần thiết. Ứng dụng đọc `ConnectionStrings__DefaultConnection` khi tạo host. [Fixture](../tests/EventSeat.Tests/CatalogIntegrationTests.cs) dùng `EVENTSEAT_TEST_ADMIN_CONNECTION` để quản lý database kiểm thử. Dùng cửa sổ lệnh riêng để các biến này không ghi đè cấu hình web đang chạy.
 
-SQL kiểm tra sau khi Phase 3 có bảng Orders và Tickets:
+## 2. Kiểm tra HTTP
 
-```sql
--- Không có ghế bán hai lần; expected 0 rows.
-SELECT "ShowtimeSeatId", count(*) FROM "Tickets"
-GROUP BY "ShowtimeSeatId" HAVING count(*) > 1;
--- Inventory đã bán phải xóa pointer hold; expected 0 rows.
-SELECT i."Id" FROM "ShowtimeSeats" i
-JOIN "Tickets" t ON t."ShowtimeSeatId"=i."Id"
-WHERE i."ActiveHoldId" IS NOT NULL;
--- Cùng hold không được tạo nhiều order; expected 0 rows.
-SELECT "HoldId", count(*) FROM "Orders"
-GROUP BY "HoldId" HAVING count(*) > 1;
+Khởi động [ứng dụng demo](../README.md) với Admin và khóa QR. Dùng Python 3.10 trở lên. Với bài kiểm tra thứ hai, đặt `EVENTSEAT_SMOKE_ADMIN_EMAIL` và `EVENTSEAT_SMOKE_ADMIN_PASSWORD` trong môi trường của script theo tài khoản Admin đã tạo. Các script tạo dữ liệu nên chỉ chạy trên môi trường thử.
+
+```sh
+python tests/smoke_http.py http://127.0.0.1:8080
+python tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr
 ```
 
-Các query này là thiết kế, không chạy được với initial migration chưa có bảng booking. Ngoài zero-duplicate phải kiểm tra đúng số hold/items/tickets/order và owner của ghế test, tránh pass rỗng khi mọi request lỗi.
+[Workflow CI](../.github/workflows/ci.yml) còn lưu định danh đơn, vé và thông tin kiểm tra QR, dừng Compose rồi khởi động lại với cùng volume và khóa để đối chiếu dữ liệu.
 
-## Definition of Done chung
+## 3. Các trường hợp cần kiểm tra trên giao diện
 
-Acceptance criteria đạt, test liên quan pass trên PostgreSQL, review người còn lại, không secret, error path rõ, docs khớp code. Booking yêu cầu cả API status và DB invariant. Deploy yêu cầu URL thật kiểm tra lại, không chỉ build image. Không gán build/catalog pass thành concurrency pass.
+Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực tế](TEST_RESULTS.md) để biết phạm vi đã xác minh.
+
+| Yêu cầu | Thao tác | Kết quả kỳ vọng |
+|---|---|---|
+| F01 | Lọc theo tên tiếng Việt, đổi thể loại, ngày và giá, xóa bộ lọc | Thẻ sự kiện thay đổi tại chỗ, bản nháp không xuất hiện. |
+| F02 | Đăng ký, đổi mật khẩu rồi đăng nhập lại. Mở trang Admin bằng User. | Mật khẩu mới có hiệu lực, trang Admin trả 403 cho User. |
+| F03 | Tạo nháp, thêm suất và ghế, công bố rồi lưu trữ | Danh mục chỉ hiển thị sự kiện trong thời gian công bố. |
+| F04–F05 | Hai tài khoản mở cùng suất. A giữ A1, B thử giữ A1 cùng A2. | Nếu yêu cầu B tới server khi A1 đang được giữ, B nhận 409. A2 không bị giữ riêng. |
+| F05 | Tải lại khi đang giữ, thử hủy và thử chờ hết hạn ở hai lượt khác nhau | Hạn giữ không kéo dài khi tải lại. Người khác có thể giữ lại ghế sau khi hủy hoặc hết hạn. |
+| F06 | Xác nhận 2 ghế và gửi lại yêu cầu | Một đơn, đúng 2 vé và tổng tiền khớp giá lúc giữ. |
+| F07 | Mở vé bằng chủ vé, Admin rồi một User khác | Hai phiên đầu đọc được vé. User khác nhận 404 khi lấy chi tiết hoặc mã check-in. |
+| F08 | Lọc dashboard và xuất CSV cùng khoảng ngày | Số liệu khớp với các đơn tương ứng. File giới hạn 5.000 đơn. |
+| F09 | Dán mã hợp lệ hai lần rồi thử mã sai | Lần đầu thành công, lần sau báo đã dùng và giữ nguyên giờ vào. Mã sai không làm tăng bộ đếm. |
+| F10 | Chọn ghế trống trên database thử, chạy Stress Lab với 50 giao dịch | Một giao dịch giữ thành công, các giao dịch còn lại báo xung đột. Kiểm tra ghế được trả sau khi thử. |
+
+## 4. Hai cách kiểm tra tranh chấp
+
+**Trang Admin.** [AdminStressLabController](../src/EventSeat.Web/Controllers/AdminStressLabController.cs) tạo nhiều tác vụ dưới cùng tài khoản Admin, mỗi tác vụ dùng giao dịch riêng. Sau khi đối chiếu, controller dọn các lượt giữ mô phỏng. Đây là phép thử khóa trong cơ sở dữ liệu. Các mã kết quả trên trang do controller thống kê nội bộ.
+
+**50 phiên HTTP.** [Script Python](../tests/stress_holds_http.py) tạo 50 User độc lập và gọi API thật. Chạy Kestrel trên `127.0.0.1` với một database mới có tên dạng `eventseat_stress_demo`, `Maximum Pool Size=60` và tài khoản Admin thử. Khởi tạo như [hướng dẫn CLI](ARCHITECTURE.md) nhưng thay database và cổng tương ứng. Trong terminal chạy script, đặt hai biến Admin ở mục 2, thêm `psql` vào PATH và cấu hình xác thực PostgreSQL cho database đó.
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+$env:PGDATABASE = 'eventseat_stress_demo'
+$env:PGPORT = '5432'
+$env:PGUSER = 'TEST_USER'
+python tests/stress_holds_http.py http://127.0.0.1:8080 --allow-stress --revision (git rev-parse --short HEAD) --dotnet (dotnet --version) --pool-size 60
+```
+
+Kỳ vọng 1 phản hồi 201, 49 phản hồi 409 và 0 lỗi máy chủ. Kiểm tra kết quả sau xác nhận bằng [các truy vấn SQL](../tests/stress_holds_audit.sql). Ghi lại phiên bản, cấu hình kết nối và độ trễ khi so sánh các lần chạy.

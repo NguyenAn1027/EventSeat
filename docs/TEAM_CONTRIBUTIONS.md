@@ -1,15 +1,19 @@
-# Phân công và bằng chứng đóng góp
+# Các hạng mục đã tích hợp
 
-## Phân công dự kiến
+Bảng dưới đây tổng hợp các thay đổi đã hợp nhất vào [nhánh main](https://github.com/NguyenAn1027/EventSeat/commits/main/) đến commit `4cdefec`. Mỗi liên kết dẫn tới phần thay đổi mã nguồn, lịch sử commit và trao đổi của pull request.
 
-| Thành viên | Trách nhiệm | Review chéo |
+| Hạng mục | Phần việc | Pull request |
 |---|---|---|
-| A | Database, Identity, giữ ghế, xác nhận đặt vé, kiểm thử tích hợp và triển khai | Catalog, Fetch, sơ đồ ghế, Admin validation và QR |
-| B | Catalog và quản trị cả backend lẫn UI, sơ đồ ghế, vé/QR và kiểm thử trình duyệt | Giao thức khóa, expiry, idempotency và test PostgreSQL |
+| Nền tảng | Khởi tạo solution, PostgreSQL, kiểm thử và Docker | [#1](https://github.com/NguyenAn1027/EventSeat/pull/1) |
+| Tài khoản và danh mục | Identity, phân quyền, quản trị sự kiện và tìm kiếm tiếng Việt | [#2](https://github.com/NguyenAn1027/EventSeat/pull/2), [#4](https://github.com/NguyenAn1027/EventSeat/pull/4), [#5](https://github.com/NguyenAn1027/EventSeat/pull/5) |
+| Sơ đồ và giữ ghế | Hiển thị trạng thái theo suất, khóa ghế, kiểm soát thời hạn | [#6](https://github.com/NguyenAn1027/EventSeat/pull/6), [#7](https://github.com/NguyenAn1027/EventSeat/pull/7) |
+| Đơn và vé | Xác nhận đơn, phát vé, lịch sử vé và QR có chữ ký | [#8](https://github.com/NguyenAn1027/EventSeat/pull/8), [#9](https://github.com/NguyenAn1027/EventSeat/pull/9) |
+| Báo cáo | Danh sách đơn và dashboard doanh thu | [#10](https://github.com/NguyenAn1027/EventSeat/pull/10) |
+| Kiểm thử | Kiểm thử PostgreSQL, tranh chấp qua HTTP và kiểm tra trình duyệt | [#11](https://github.com/NguyenAn1027/EventSeat/pull/11) |
+| Giao diện và vận hành | Bộ lọc, hồ sơ, hủy giữ, xuất CSV, check-in và Stress Lab trên web | [#12](https://github.com/NguyenAn1027/EventSeat/pull/12) |
 
-## Bằng chứng tại thời điểm bắt đầu bàn giao
+## Phạm vi ghi nhận
 
-- Lịch sử GitHub ghi nhận tài khoản `NguyenAn1027` cập nhật README, thêm `.gitignore` và đưa bản mô tả DOCX lên repo. [Lịch sử main](https://github.com/NguyenAn1027/EventSeat/commits/main/).
-- Tài liệu và bộ khung Phase 0 đến từ gói bàn giao có hỗ trợ. GitHub chưa có PR tại thời điểm kiểm tra. Việc đưa các tệp lên nhánh ghi nhận lượt bàn giao. Tác giả triển khai và reviewer được ghi theo bằng chứng của từng phần.
+Các PR trên được hợp nhất từ các nhánh thuộc `NguyenAn1027`. Tài liệu và bộ khung ban đầu có sử dụng hỗ trợ trong quá trình chuẩn bị. Lịch sử Git xác nhận các thay đổi đã đưa vào kho mã. Việc thiết kế, kiểm thử thủ công và phối hợp ngoài Git chưa có đủ dữ liệu để phân bổ theo từng thành viên hoặc tính tỷ lệ đóng góp.
 
-Mỗi lần bàn giao hoặc review, ghi hạng mục, phần việc thực tế, commit hoặc PR, người review và liên kết kết quả kiểm thử nếu có. Ghi thời gian thực tế khi có dữ liệu theo dõi.
+Xem thêm [kết quả kiểm thử](TEST_RESULTS.md).

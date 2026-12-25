@@ -1,37 +1,32 @@
-# Requirements Traceability Matrix
+# Yêu cầu và tiêu chí nghiệm thu
 
-P0 là yêu cầu của MVP, P1 là phần hoàn thiện sau lõi. Bảng mô tả yêu cầu đích và cách kiểm chứng. Gói Phase 0 đã có nền tảng cho F01–F03, N07 và N09. [Định nghĩa nguồn S1–S5](SOURCE_REVIEW.md) và [trạng thái bàn giao](PROJECT_STATE.md).
+EventSeat quản lý vòng đời của một chỗ ngồi từ lúc mở bán đến khi người có vé vào cửa. Đơn vị bán là **một ghế của một suất diễn**. Cùng ghế tại cùng địa điểm có thể bán cho các suất khác nhau.
 
-| ID | Yêu cầu | Nguồn / loại | Ưu tiên | Triển khai / chủ trì | Kiểm chứng |
-|---|---|---|---|---|---|
-| C01 | Hiểu quy trình, client/server | S1 tr.2,6 G3.1; chính thức | P0 | MVC, Fetch, service; A+B | Trình bày request thật + code |
-| C02 | Vận dụng giải pháp vào đồ án | S1 tr.2,6 G3.2; chính thức | P0 | Booking thực; A | TC01–TC12; giải thích invariant |
-| C03 | Thiết kế và triển khai web | S1 tr.2,6 G4.1; chính thức | P0 | Razor, DB, deployment; B+A | Setup máy mới, smoke URL |
-| C04 | Phân công/cộng tác 2–5 SV | S1 tr.2,6 G5.1; chính thức | P0 | Issue, PR, review; A+B | TEAM_CONTRIBUTIONS + history |
-| C05 | HTML/CSS/client script/server script/giao tiếp | S1 tr.3–4; nội dung môn | P0 | HTML5, CSS, JS, MVC, AJAX; B | DevTools + TC14, E2E |
-| C06 | Vấn đáp đồ án 50% | S1 tr.5–6; chính thức | P0 | DEMO_SCRIPT, VIVA_QA | Mỗi người giải thích toàn hệ thống |
-| S01 | Seminar nhóm 5–8, không trùng chủ đề | S2 tr.1; chính thức seminar | Riêng | Đăng ký nhóm seminar | Xác minh lớp; không áp vào MVP |
-| S02 | Seminar slide/demo/thuyết trình/vấn đáp | S2 tr.1 bảng ảnh; chính thức seminar | Riêng | Theo trọng số SOURCE_REVIEW | Không dùng làm rubric cuối kỳ |
-| F01 | Home, list, search/filter AJAX | S3 tr.2; S5 §3; nhóm | P0 | US01, Catalog; B | Search có kết quả/empty/error, Draft ẩn |
-| F02 | Detail, suất, giá | S3 tr.2; S5 §3; nhóm | P0 | US02, Catalog; B | URL invalid 404, giá từ DB |
-| F03 | Authentication/authorization | S3 tr.2,5; S5 §3; nhóm | P0 | US03, Identity; A | TC13, role không từ client |
-| F04 | Seat map, multi-seat | S3 tr.2; S5 §3; nhóm | P0 | US04, inventory; B+A | Keyboard/mobile, 1–8 ghế cùng suất |
-| F05 | Hold 5 phút, polling 3–5s | S3 tr.2; S5 §3; nhóm | P0 | US05–06, 4s; A+B | TC01–TC06, DB clock |
-| F06 | Checkout giả lập, idempotency | S5 §3,5; nhóm | P0 | US07; A | TC07–TC10 |
-| F07 | QR và lịch sử vé | S3 tr.2; S5 §3,9; nhóm | P0 | US08; B, A review | Token không đoán; IDOR test |
-| F08 | Admin CRUD, showtime/JSON/pricing | S3 tr.2; S5 §3; nhóm | P0 | US09; B | Validation, RESTRICT, Draft-only structure |
-| F09 | Đơn và dashboard cơ bản | S3 tr.2; S5 §3; nhóm | P0 | US10; B | Đối chiếu tổng với SQL |
-| N01 | Không trùng vé theo ghế/suất | S5 §5; invariant nhóm | P0 | ADR-002, unique Ticket inventory FK; A | TC01, TC07, TC11 + SQL |
-| N02 | Không trùng hold hợp lệ | S5 §5; invariant nhóm | P0 | Một inventory pointer, lock; A | TC01–TC03 |
-| N03 | Client không quyết định ghế/thời gian/giá | S5 §5,9; nhóm | P0 | DB clock, server snapshot; A | TC04–TC06, sửa payload |
-| N04 | Ownership, expiry, state khi confirm | S5 §5; nhóm | P0 | US07; A | TC03–TC07 |
-| N05 | Atomic multi-seat và rollback | S5 §5; nhóm | P0 | Một transaction; A | TC08–TC10 |
-| N06 | Một nguồn trạng thái nhất quán | S5 §5; nhóm | P0 | ADR-002; A | TC11–TC12, invariant SQL |
-| N07 | Security, UTC, logging, seed | S5 §9; nhóm | P0 | Pipeline + services; A+B | TC13–TC17 |
-| N08 | Stress 50 HTTP request + PostgreSQL thật | S3 tr.2; S5 §9; nhóm | P0 | US11; A, B kiểm chứng | Test log có actual/expected và SQL |
-| N09 | Unit/integration/E2E | S5 §9; nhóm | P0 | xUnit, PostgreSQL, browser; A+B | Kết quả xUnit, CI và kiểm thử trình duyệt |
-| N10 | Responsive/loading/error/accessibility | S5 §6; nhóm | P0 | Design system; B | 375/1440px, keyboard, offline |
-| D01 | GitHub/CI/docs/deploy/vấn đáp | S3 tr.5–6; S5 §7–10; nhóm | P0 | US12; A+B | README máy mới, URL, PR, viva |
-| P01 | Release hold thủ công | Quyết định nhóm | P1 | Ownership + cùng lock protocol; A | Không release ghế đã đổi chủ |
+## Chức năng
 
-Các dòng C03/D01 khác nhau: năng lực triển khai là chuẩn đầu ra, còn hosting công khai cụ thể do nhóm đề xuất; cần xác minh yêu cầu của lớp. Chưa có bằng chứng đạt điểm hoặc hoàn thành các chuẩn đầu ra chỉ từ bảng này.
+| Mã | Người thực hiện | Tiêu chí quan sát được |
+|---|---|---|
+| F01 | Khách truy cập | Xem sự kiện đã công bố. Tìm theo tên, lọc thể loại, ngày, giá và sắp xếp mà không phải tải lại toàn trang. |
+| F02 | Người dùng | Đăng ký, đăng nhập, xem hồ sơ, đổi mật khẩu và đăng xuất. Tài khoản khách hàng không truy cập được trang Admin. |
+| F03 | Admin | Tạo nháp, thêm suất, sơ đồ ghế và giá trước khi công bố. Sự kiện đã lưu trữ biến mất khỏi danh mục công khai. |
+| F04 | Khách truy cập | Xem giá và trạng thái ghế của suất còn bán. Ghế đang chọn chỉ tồn tại trên giao diện cho đến khi máy chủ nhận giữ thành công. |
+| F05 | User | Giữ 1–8 ghế khác nhau trong cùng suất, khôi phục lượt giữ khi tải lại và hủy trước khi xác nhận. |
+| F06 | User | Xác nhận giả lập tạo một đơn theo giá lúc giữ và một vé cho mỗi ghế. Gửi lại yêu cầu cho cùng lượt giữ đã xác nhận trả về đơn cũ. |
+| F07 | Chủ vé, Admin | Mở chi tiết vé đã phát hành kể cả khi sự kiện được lưu trữ. Nếu có khóa hợp lệ, xem QR và sao chép mã check-in. |
+| F08 | Admin | Lọc đơn theo sự kiện, suất và khoảng ngày, xuất CSV, đối chiếu số đơn, số vé và tổng doanh thu. |
+| F09 | Admin | Kiểm tra mã có chữ ký, ghi giờ sử dụng đầu tiên và phân biệt mã sai, vé không tồn tại, vé đã dùng. |
+| F10 | Admin | Chọn ghế thử trong Stress Lab, chạy 5–100 giao dịch và xem thống kê kết quả. |
+
+## Quy tắc cần giữ đúng
+
+- **Thời gian.** Hạn giữ là mốc sớm hơn giữa 5 phút từ lúc quyết định giữ và giờ đóng bán. Đồng hồ trên trình duyệt chỉ giúp người dùng theo dõi.
+- **Toàn vẹn.** Nếu một ghế không khả dụng, cả nhóm bị từ chối. Một ghế của suất chỉ có tối đa một vé. Một lượt giữ chỉ chuyển thành tối đa một đơn.
+- **Quyền truy cập.** Người dùng khác không được đọc đơn hoặc vé ngoài phạm vi của mình. Máy chủ xác định giá và tài khoản thực hiện giao dịch.
+- **Tiền và ngày giờ.** Giá tính bằng VND. Thời điểm giao dịch lưu theo UTC. Bộ lọc ngày trên dashboard tính theo giờ Việt Nam.
+- **Khả năng phục hồi.** Khi mất phản hồi, giao diện có thể gửi lại cùng khóa yêu cầu. Khởi động lại với cùng dữ liệu và khóa QR phải giữ được đơn và vé.
+
+## Giới hạn
+
+Dự án mô phỏng thanh toán, chưa tích hợp cổng thu tiền, hoàn tiền hoặc bán lại vé. Hủy giữ chỉ áp dụng trước khi có đơn. Check-in xác nhận chữ ký, sự tồn tại và tình trạng sử dụng vé. Phiên bản này chưa đối chiếu vé với một cổng hoặc khung giờ vào cửa cụ thể.
+
+Xem [kế hoạch kiểm thử](TEST_PLAN.md), [kết quả theo phiên bản](TEST_RESULTS.md) và [hợp đồng HTTP](API.md).
