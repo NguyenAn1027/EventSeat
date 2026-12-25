@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240" role="img" aria-labelledby="title desc">
+  <title id="title">EventSeat · SE347</title>
+  <desc id="desc">Vé sự kiện màu xanh đậm với hai ghế được chọn và cuống vé màu xanh chanh của môn SE347.</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2=".4">
+      <stop stop-color="#102f29"/>
+      <stop offset="1" stop-color="#215347"/>
+    </linearGradient>
+    <path id="seat" d="M-13 3v-10q0-5 5-5H8q5 0 5 5V3zM-16 1v5q0 6 6 6h20q6 0 6-6V1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <g id="row"><use href="#seat" x="-129"/><use href="#seat" x="-83"/><use href="#seat" x="-37"/><use href="#seat" x="37"/><use href="#seat" x="83"/><use href="#seat" x="129"/></g>
+  </defs>
+  <path fill="url(#paper)" d="M26 0H936a20 20 0 0 0 20 20v200a20 20 0 0 0-20 20H26Q0 240 0 214V26Q0 0 26 0Z"/>
+  <path fill="#dafa75" d="M956 20a20 20 0 0 0 20-20h198q26 0 26 26v188q0 26-26 26H976a20 20 0 0 0-20-20Z"/>
+  <path stroke="#dafa75" stroke-width="4" stroke-dasharray="7 8" d="M955 28v184"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="52" y="62" fill="#dafa75" font-size="18" font-weight="700" letter-spacing="4">HỆ THỐNG ĐẶT VÉ SỰ KIỆN</text>
+    <text x="46" y="166" fill="#fffef7" font-size="95" font-weight="900" letter-spacing="-6">EventSeat<tspan fill="#dafa75">.</tspan></text>
+    <g transform="translate(765 120) rotate(-9)" fill="none" stroke="#82aa94">
+      <use href="#row" y="-69" opacity=".32"/>
+      <use href="#row" y="-23" opacity=".7"/>
+      <use href="#row" y="23" opacity=".7"/>
+      <use href="#row" y="69" opacity=".32"/>
+      <g fill="#dafa75" stroke="#dafa75"><use href="#seat" x="-83" y="-23"/><use href="#seat" x="-37" y="-23"/></g>
+    </g>
+    <g text-anchor="middle" fill="#12372d">
+      <text x="1078" y="65" font-size="20" font-weight="700" letter-spacing="4">UIT</text>
+      <text x="1078" y="118" font-size="50" font-weight="900" letter-spacing="-2">SE347</text>
+      <path d="M993 151h3v45h-3zM999 151h1v45h-1zM1002 151h6v45h-6zM1010 151h2v45h-2zM1017 151h4v45h-4zM1024 151h1v45h-1zM1028 151h2v45h-2zM1032 151h5v45h-5zM1039 151h2v45h-2zM1046 151h1v45h-1zM1050 151h4v45h-4zM1057 151h3v45h-3zM1062 151h1v45h-1zM1065 151h6v45h-6zM1076 151h2v45h-2zM1081 151h4v45h-4zM1088 151h1v45h-1zM1091 151h2v45h-2zM1095 151h5v45h-5zM1105 151h2v45h-2zM1110 151h1v45h-1zM1114 151h4v45h-4zM1120 151h3v45h-3zM1125 151h1v45h-1zM1131 151h6v45h-6zM1140 151h2v45h-2zM1145 151h4v45h-4zM1151 151h1v45h-1zM1154 151h2v45h-2zM1161 151h5v45h-5z"/>
+    </g>
+  </g>
+</svg>

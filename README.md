@@ -1,14 +1,36 @@
-# EventSeat
+<p align="center">
+  <img src="docs/images/eventseat.svg" width="100%" alt="EventSeat · Hệ thống đặt vé sự kiện · UIT SE347">
+</p>
 
-[![EventSeat CI](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml)
+<p align="center">
+  <strong>Chọn ghế trên sơ đồ, giữ chỗ trong 5 phút và nhận vé QR để vào cửa.</strong><br>
+  Đồ án SE347 · Công nghệ web và ứng dụng · Trường Đại học Công nghệ Thông tin, ĐHQG TP.HCM
+</p>
 
-**Đồ án SE347 · Công nghệ web và ứng dụng · Trường Đại học Công nghệ Thông tin, ĐHQG TP.HCM**
+<p align="center">
+  <a href="https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml"><img src="https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml/badge.svg?branch=main" alt="EventSeat CI"></a>
+  <img src="https://img.shields.io/badge/ASP.NET_Core-10-512BD4?logo=dotnet&amp;logoColor=white" alt="ASP.NET Core 10">
+  <img src="https://img.shields.io/badge/PostgreSQL-17-336791?logo=postgresql&amp;logoColor=white" alt="PostgreSQL 17">
+  <img src="https://img.shields.io/badge/Docker-Compose-087CC1?logo=docker&amp;logoColor=white" alt="Docker Compose">
+</p>
 
-EventSeat cho phép người dùng tìm sự kiện, chọn ghế theo suất diễn và nhận vé điện tử. Khi hai người cùng chọn một ghế, PostgreSQL quyết định giao dịch nào được giữ ghế. Nhân viên tại cửa có thể kiểm tra vé và nhận biết vé đã sử dụng.
-
-Ứng dụng dùng **ASP.NET Core MVC 10**, Razor, JavaScript Fetch, ASP.NET Core Identity, Entity Framework Core và PostgreSQL 17. Bước thanh toán được mô phỏng. Doanh thu trên dashboard là tổng giá trị đơn đã xác nhận trong hệ thống.
+<p align="center">
+  <a href="#chạy-bằng-docker-compose"><strong>Chạy dự án</strong></a> &nbsp;·&nbsp;
+  <a href="#thử-từ-lúc-chọn-ghế-đến-khi-vào-cửa">Thử đặt vé</a> &nbsp;·&nbsp;
+  <a href="docs/UI_UX.md">Giao diện</a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md">Kiến trúc</a> &nbsp;·&nbsp;
+  <a href="#kiểm-thử-và-tài-liệu">Kiểm thử</a>
+</p>
 
 ![Trang chủ EventSeat với nút Khám phá sự kiện](docs/images/home.png)
+
+## EventSeat hoạt động thế nào?
+
+| Chọn ghế | Xác nhận đơn | Check-in |
+| --- | --- | --- |
+| Khách xem sơ đồ theo suất và chọn 1–8 ghế. Khi nhiều người cùng giữ một ghế, PostgreSQL chỉ cho một giao dịch thành công. | Hệ thống mô phỏng thanh toán và phát một vé QR cho mỗi ghế. Gửi lại yêu cầu xác nhận vẫn trả về cùng đơn. | Admin kiểm tra mã vé tại cửa. Hệ thống ghi giờ vào lần đầu và cảnh báo nếu vé đã dùng. |
+
+Ứng dụng dùng ASP.NET Core MVC và Razor để hiển thị trang, JavaScript Fetch để cập nhật danh mục và sơ đồ ghế, Identity để phân quyền và Entity Framework Core để truy cập PostgreSQL. Doanh thu trên dashboard là tổng giá trị các đơn đã xác nhận trong mô phỏng.
 
 ## Chạy bằng Docker Compose
 
