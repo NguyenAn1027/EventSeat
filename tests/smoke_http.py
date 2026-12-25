@@ -66,7 +66,7 @@ def main():
     require('class="hero' in request(client, base, "/"), "home hero is missing")
     require(".hero" in request(client, base, "/css/site.css"), "published stylesheet is missing")
     listing = request(client, base, "/Events")
-    require(listing.count('class="event-card"') == 2, "expected two Published demo events")
+    require(listing.count('class="event-card"') == 5, "expected five Published demo events")
     query = urllib.parse.urlencode({"q": "Công nghệ"})
     filtered = request(client, base, "/Events/Search?" + query)
     require(filtered.count('class="event-card"') == 1, "search did not return the expected demo event")

@@ -94,7 +94,7 @@ public sealed class MigrationIntegrationTests(DatabaseFixture fixture) : IClassF
 
         var upgraded = await db.ShowtimeSeats.AsNoTracking().OrderBy(x => x.Id)
             .Select(x => new { x.Id, x.ShowtimeId, x.SeatId, x.Label, x.Row, x.Column, x.Price }).ToListAsync();
-        Assert.Equal(96, upgraded.Count);
+        Assert.Equal(360, upgraded.Count);
         Assert.Equal(original, upgraded);
         Assert.All(await db.ShowtimeSeats.AsNoTracking().ToListAsync(), row =>
         {
@@ -123,7 +123,7 @@ public sealed class MigrationIntegrationTests(DatabaseFixture fixture) : IClassF
             await using var connection = new NpgsqlConnection(fixture.Connection);
             await connection.OpenAsync();
             await using var count = new NpgsqlCommand("SELECT count(*) FROM \"ShowtimeSeats\"", connection);
-            Assert.Equal(96L, await count.ExecuteScalarAsync());
+            Assert.Equal(360L, await count.ExecuteScalarAsync());
         }
         finally
         {

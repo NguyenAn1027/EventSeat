@@ -75,6 +75,32 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         return new HoldView(hold.Id, items, items.Sum(s => s.Price), hold.ExpiresAt, decision);
     }
 
+    public async Task ReleaseAsync(string userId, Guid holdId, CancellationToken ct)
+    {
+        await using var db = await contexts.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
+        await db.Database.ExecuteSqlRawAsync("SET LOCAL lock_timeout = '2s'", ct);
+        var hold = await db.SeatHolds.FromSqlInterpolated($"""
+            SELECT * FROM "SeatHolds" WHERE "Id" = {holdId} FOR UPDATE
+            """).SingleOrDefaultAsync(ct);
+        if (hold is null || hold.UserId != userId)
+            throw new HoldRuleException(404, "HOLD_NOT_FOUND", "Không tìm thấy lượt giữ ghế.");
+
+        var hasOrder = await db.Orders.AnyAsync(o => o.HoldId == holdId, ct);
+        if (hasOrder)
+            throw new HoldRuleException(409, "HOLD_ALREADY_CONFIRMED", "Lượt giữ ghế đã được xác nhận đặt vé.");
+
+        var now = await BookingTransaction.ReadDecisionTimeAsync(db, ct);
+        await db.ShowtimeSeats.Where(s => s.ActiveHoldId == holdId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveHoldId, (Guid?)null), ct);
+        if (hold.ExpiresAt > now)
+        {
+            hold.ExpiresAt = now;
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+    }
+
     public async Task<List<HoldView>> CurrentAsync(string userId, Guid showtimeId, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);

@@ -16,14 +16,59 @@ else
     <div class="event-grid">
         @foreach (var item in Model.Items)
         {
+            var artClass = item.Category switch
+            {
+                "Âm nhạc" => "art-music",
+                "Công nghệ" => "art-tech",
+                "Workshop" or "Hội thảo" => "art-workshop",
+                "Sân khấu" or "Nghệ thuật" => "art-stage",
+                _ => "art-default"
+            };
+            var artKicker = item.Category switch
+            {
+                "Âm nhạc" => "LIVE / MUSIC",
+                "Công nghệ" => "IDEAS / TOMORROW",
+                "Workshop" or "Hội thảo" => "HANDS-ON / LEARN",
+                "Sân khấu" or "Nghệ thuật" => "STAGE / LIVE",
+                _ => "EVENT / LIVE"
+            };
+            var artHeadline = item.Category switch
+            {
+                "Âm nhạc" => "Feel the rhythm.",
+                "Công nghệ" => "Think forward.",
+                "Workshop" or "Hội thảo" => "Build together.",
+                "Sân khấu" or "Nghệ thuật" => "Live the moment.",
+                _ => "Reserve your seat."
+            };
+            var artImg = item.Title.Contains("Indie", StringComparison.OrdinalIgnoreCase)
+                ? Url.Content("~/images/event-indie.svg")
+                : item.Category switch
+                {
+                    "Âm nhạc" => Url.Content("~/images/event-music.svg"),
+                    "Công nghệ" => Url.Content("~/images/event-tech.svg"),
+                    "Workshop" or "Hội thảo" => Url.Content("~/images/event-workshop.svg"),
+                    "Sân khấu" or "Nghệ thuật" => Url.Content("~/images/event-stage.svg"),
+                    _ => Url.Content("~/images/event-tech.svg")
+                };
             <article class="event-card">
-                <div class="event-art @(item.Category == "Âm nhạc" ? "art-music" : "art-tech")" aria-hidden="true">
-                    <span>@(item.Category == "Âm nhạc" ? "LIVE / MUSIC" : "IDEAS / TOMORROW")</span>
-                    <strong>@(item.Category == "Âm nhạc" ? "Feel the rhythm." : "Think forward.")</strong>
+                <div class="event-art @artClass" aria-hidden="true">
+                    <img src="@artImg" alt="" class="event-art-img" />
+                    <span>@artKicker</span>
+                    <strong>@artHeadline</strong>
                     <span>EVENTSEAT EXPERIENCE</span>
                 </div>
                 <div class="event-card-body">
-                    <span class="category-tag">@item.Category</span>
+                    <div class="card-badges">
+                        <span class="category-tag">@item.Category</span>
+                        @if (item.StartsAt.HasValue)
+                        {
+                            <span class="status-pill status-published">Đang mở bán</span>
+                        }
+                        else
+                        {
+                            <span class="status-pill status-archived">Hết suất</span>
+                        }
+                    </div>
                     <h2><a asp-controller="Events" asp-action="Details" asp-route-id="@item.Id">@item.Title</a></h2>
                     @if (item.StartsAt is DateTime start)
                     {

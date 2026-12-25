@@ -48,6 +48,13 @@
         <p id="seat-map-status" class="seat-map-status" role="status"></p>
         <button id="seat-map-retry" type="button" class="btn btn-outline-dark" hidden>Thử lại</button>
         <div id="seat-map-content" hidden>
+            <ul class="seat-map-legend" aria-label="Chú thích trạng thái ghế">
+                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-available" aria-hidden="true"></span>Trống</li>
+                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-selected" aria-hidden="true"></span>Đang chọn</li>
+                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held-me" aria-hidden="true"></span>Tôi đang giữ</li>
+                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held" aria-hidden="true"></span>Người khác giữ</li>
+                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-booked" aria-hidden="true"></span>Đã đặt</li>
+            </ul>
             <p class="seat-map-stage">Sân khấu</p>
             <div class="seat-map-scroll" role="region" aria-label="Ghế theo hàng và cột" tabindex="0">
                 <ul id="seat-map-seats" class="seat-map-grid" role="list"></ul>
@@ -69,7 +76,11 @@
                     <p id="current-hold-summary"></p>
                     <p id="current-hold-timer" class="seat-hold-timer" role="timer"></p>
                     <p class="muted">Thanh toán giả lập</p>
-                    <button id="seat-confirm-submit" type="button" class="btn btn-lime" disabled>Xác nhận đặt vé</button>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button id="seat-confirm-submit" type="button" class="btn btn-lime" disabled>Xác nhận đặt vé</button>
+                        <button id="seat-release-submit" type="button" class="btn btn-outline-danger"
+                                data-release-url="@Url.Action("Release", "Holds", new { id = Guid.Empty })" disabled>Hủy giữ ghế</button>
+                    </div>
                 </section>
             }
             else if (User.Identity?.IsAuthenticated != true)

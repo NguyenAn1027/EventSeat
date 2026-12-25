@@ -1,0 +1,87 @@
+@model EventSeat.Web.Controllers.AdminCheckInPage
+@using EventSeat.Web.Modules.Catalog
+@{
+    ViewData["Title"] = "Check-in vé QR";
+}
+
+<header class="page-heading admin-heading">
+    <div>
+        <p class="eyebrow">SOÁT VÉ ĐỒNG THỜI</p>
+        <h1 class="mb-0">Check-in vé QR</h1>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <span class="status-pill status-published">Đã check-in: @Model.TotalCheckedIn / @Model.TotalTickets</span>
+    </div>
+</header>
+
+<div class="row g-4 align-items-start">
+    <div class="col-12 col-lg-7">
+        <section class="form-panel">
+            <h2 class="mb-3">Xác thực chuỗi mã QR có chữ ký</h2>
+            <p class="muted">Dán chuỗi QR từ trang <strong>Vé của tôi</strong> (định dạng <code>eventseat:ticket:v1:...</code>). Hệ thống kiểm tra chữ ký HMAC-SHA256 và cập nhật <code>CheckedInAt</code> nguyên tử trên PostgreSQL để ngăn 2 cổng soát vé quét trùng.</p>
+            <form method="post" asp-action="Index">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label for="qr-code" class="form-label">Chuỗi mã QR</label>
+                    <input id="qr-code" name="code" value="@Model.Code" class="form-control code-input" placeholder="eventseat:ticket:v1:local-v1:..." required autocomplete="off" />
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="submit" class="btn btn-lime">Xác thực &amp; Check-in</button>
+                    <a class="btn btn-outline-dark" asp-action="Index">Xóa</a>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-5">
+        @if (Model.Result is { } res)
+        {
+            var alertClass = res.Success ? "alert-success" : res.Status == "already_used" ? "alert-warning" : "alert-danger";
+            <section class="alert @alertClass p-4 rounded-4" role="status">
+                <h2 class="h5 fw-bold mb-2">
+                    @(res.Success ? "✓ Hợp lệ — Cho phép vào cửa" : res.Status == "already_used" ? "⚠ Vé đã được sử dụng" : "✕ Vé không hợp lệ")
+                </h2>
+                <p class="mb-2">@res.Message</p>
+                @if (res.TicketId is { } tid)
+                {
+                    <hr />
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">Mã vé</dt>
+                        <dd class="col-sm-8 text-break">@tid</dd>
+                        @if (res.EventTitle is not null)
+                        {
+                            <dt class="col-sm-4">Sự kiện</dt>
+                            <dd class="col-sm-8">@res.EventTitle</dd>
+                        }
+                        @if (res.SeatLabel is not null)
+                        {
+                            <dt class="col-sm-4">Ghế</dt>
+                            <dd class="col-sm-8"><strong>@res.SeatLabel</strong></dd>
+                        }
+                        @if (res.StartsAt is { } start)
+                        {
+                            <dt class="col-sm-4">Suất diễn</dt>
+                            <dd class="col-sm-8">@VietnamTime.Format(start) (UTC+7)</dd>
+                        }
+                        @if (res.CheckedInAt is { } checkedAt)
+                        {
+                            <dt class="col-sm-4">Giờ check-in</dt>
+                            <dd class="col-sm-8">@VietnamTime.Format(checkedAt) (UTC+7)</dd>
+                        }
+                    </dl>
+                }
+            </section>
+        }
+        else
+        {
+            <section class="showtimes">
+                <h2>Cách demo chống quét trùng</h2>
+                <ol class="small muted ps-3 mb-0">
+                    <li>Mở một vé trong <strong>Vé của tôi</strong> và sao chép chuỗi QR có chữ ký.</li>
+                    <li>Dán vào ô bên cạnh rồi bấm <strong>Xác thực &amp; Check-in</strong> lần 1 → hiện <strong>Xanh (Hợp lệ)</strong>.</li>
+                    <li>Bấm lại lần 2 với cùng chuỗi → hiện <strong>Vàng/Đỏ (Đã được sử dụng)</strong>.</li>
+                </ol>
+            </section>
+        }
+    </div>
+</div>

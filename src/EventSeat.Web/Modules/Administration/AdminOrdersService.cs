@@ -31,6 +31,14 @@ public sealed class AdminOrdersService(ApplicationDbContext db)
         return new(filters, orders.Take(PageSize).ToList(), page, page < LastPage && orders.Count > PageSize);
     }
 
+    public Task<List<AdminOrderRow>> ExportAsync(AdminOrderFilter filter, AdminOrderDateRange dates, CancellationToken ct) =>
+        FilteredOrders(filter, dates)
+            .OrderByDescending(o => o.ConfirmedAt).ThenByDescending(o => o.Id)
+            .Take(5000)
+            .Select(o => new AdminOrderRow(o.Id, o.Hold.Showtime.Event.Title, o.Hold.Showtime.StartsAt, o.ConfirmedAt,
+                o.Tickets.Count, o.Total))
+            .ToListAsync(ct);
+
     public async Task<AdminOrderTotals> TotalsAsync(AdminOrderFilter filter, AdminOrderDateRange dates, CancellationToken ct)
     {
         // One statement reads orders and their ticket counts from the same PostgreSQL snapshot.

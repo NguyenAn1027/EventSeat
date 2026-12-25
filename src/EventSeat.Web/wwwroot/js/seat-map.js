@@ -20,6 +20,7 @@
     const timer = document.getElementById('current-hold-timer');
     const confirmation = document.getElementById('seat-confirm-feedback');
     const confirmSubmit = document.getElementById('seat-confirm-submit');
+    const releaseSubmit = document.getElementById('seat-release-submit');
     const confirmMessage = document.getElementById('seat-confirm-message');
     const confirmRetry = document.getElementById('seat-confirm-retry');
     const showtimeButtons = [...document.querySelectorAll('[data-seat-map-url]')];
@@ -150,6 +151,7 @@
     function renderHolds(state, holds) {
         const chosen = holds.find(hold => hold.holdId === state.holdId);
         renderConfirmation(chosen);
+        if (releaseSubmit) releaseSubmit.disabled = !chosen || state.posting || confirming;
         if (!chosen && state.holdId && state.holdsLoaded) {
             state.holdId = '';
             updateUrl(state);
@@ -230,10 +232,10 @@
         }
     }
 
-    function loadMap(button, holdId = '') {
+    function loadMap(button, holdId = '', shouldFocus = true) {
         if (active?.posting || confirming) return;
         if (active?.button === button) {
-            heading.focus();
+            if (shouldFocus) heading.focus();
             sync(active);
             return;
         }
@@ -252,7 +254,7 @@
         viewport.scrollTop = 0;
         viewport.scrollLeft = 0;
         panel.hidden = false;
-        heading.focus();
+        if (shouldFocus) heading.focus();
         sync(active);
     }
 
@@ -368,11 +370,47 @@
 
     showtimeButtons.forEach(button => {
         button.addEventListener('click', () => loadMap(button));
-        button.hidden = false;
     });
     retry.addEventListener('click', () => sync(active));
     form?.addEventListener('submit', submitHold);
+    async function submitRelease() {
+        const state = active;
+        if (!state || !state.holdId || !releaseSubmit || releaseSubmit.disabled || state.closed) return;
+        const holdId = state.holdId;
+        state.posting = true;
+        state.read?.abort();
+        state.read = null;
+        setText(message, 'Đang hủy giữ ghế…');
+        render(state);
+        try {
+            const url = releaseSubmit.dataset.releaseUrl.replace(emptyGuid, holdId);
+            const token = form?.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+            const response = await fetch(url, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+                headers: { RequestVerificationToken: token },
+            });
+            if (response.status === 204 || response.status === 404) {
+                state.holdId = '';
+                state.holds = state.holds.filter(h => h.holdId !== holdId);
+                updateUrl(state);
+                setText(message, 'Đã hủy giữ ghế và trả ghế về trạng thái còn trống.');
+            } else {
+                const body = await response.json().catch(() => null);
+                setText(message, body?.message ?? 'Chưa thể hủy lượt giữ ghế này.');
+            }
+        } catch {
+            setText(message, 'Mất kết nối khi hủy giữ ghế. Vui lòng thử lại.');
+        } finally {
+            state.posting = false;
+            state.ready = false;
+            render(state);
+            sync(state);
+        }
+    }
+
     confirmSubmit?.addEventListener('click', startConfirmation);
+    releaseSubmit?.addEventListener('click', submitRelease);
     confirmRetry?.addEventListener('click', submitConfirmation);
     holdChoice?.addEventListener('change', () => {
         active.holdId = holdChoice.value;
@@ -391,7 +429,8 @@
 
     const query = new URLSearchParams(location.search);
     const fromUrl = showtimeButtons.find(button => button.dataset.showtimeId === query.get('showtimeId')?.toLowerCase());
-    if (fromUrl) loadMap(fromUrl, query.get('holdId')?.toLowerCase());
+    if (fromUrl) loadMap(fromUrl, query.get('holdId')?.toLowerCase(), false);
+    else if (showtimeButtons.length > 0) loadMap(showtimeButtons[0], query.get('holdId')?.toLowerCase(), false);
     if (pendingConfirmation) {
         panel.hidden = false;
         confirmation.hidden = false;

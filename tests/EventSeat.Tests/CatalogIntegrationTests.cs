@@ -115,7 +115,7 @@ public sealed class CatalogIntegrationTests(DatabaseFixture fixture) : IClassFix
         await using var db = fixture.CreateContext();
         var service = new CatalogService(db);
         var all = await service.SearchAsync(null, null, 1, default);
-        Assert.Equal(2, all.Items.Count);
+        Assert.Equal(5, all.Items.Count);
         Assert.DoesNotContain(all.Items, e => e.Id == DemoSeeder.DraftId);
         var filtered = await service.SearchAsync("Công nghệ", "Công nghệ", 1, default);
         Assert.Equal(DemoSeeder.TechId, Assert.Single(filtered.Items).Id);
@@ -144,9 +144,9 @@ public sealed class CatalogIntegrationTests(DatabaseFixture fixture) : IClassFix
         await DemoSeeder.SeedAsync(scope.ServiceProvider, new ConfigurationBuilder().Build());
         await DemoSeeder.SeedAsync(scope.ServiceProvider, new ConfigurationBuilder().Build());
         await using var db = fixture.CreateContext();
-        Assert.Equal(3, await db.Events.CountAsync());
-        Assert.Equal(32, await db.Seats.CountAsync());
-        Assert.Equal(96, await db.ShowtimeSeats.CountAsync());
+        Assert.Equal(6, await db.Events.CountAsync());
+        Assert.Equal(60, await db.Seats.CountAsync());
+        Assert.Equal(360, await db.ShowtimeSeats.CountAsync());
         Assert.Equal(2, await db.Roles.CountAsync());
     }
 

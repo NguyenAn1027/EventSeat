@@ -23,6 +23,29 @@ public sealed class AdminOrdersController(AdminOrdersService service) : Controll
         return View(await service.ListAsync(filters, dates, page, ct));
     }
 
+    [HttpGet("orders/export")]
+    public async Task<IActionResult> ExportCsv([FromQuery] AdminOrderFilter filter, CancellationToken ct = default)
+    {
+        var (dates, error) = ValidateFilter(filter);
+        if (error is not null) return BadRequest(error);
+        var rows = await service.ExportAsync(filter, dates, ct);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("OrderId,EventTitle,ShowtimeUtcPlus7,ConfirmedAtUtcPlus7,TicketCount,TotalVnd");
+        static string Csv(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+        foreach (var r in rows)
+        {
+            sb.Append(Csv(r.Id.ToString("D"))).Append(',')
+              .Append(Csv(r.EventTitle)).Append(',')
+              .Append(Csv(VietnamTime.Format(r.StartsAt))).Append(',')
+              .Append(Csv(VietnamTime.Format(r.ConfirmedAt))).Append(',')
+              .Append(r.TicketCount).Append(',')
+              .Append(r.Total.ToString(System.Globalization.CultureInfo.InvariantCulture))
+              .AppendLine();
+        }
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        return File(bytes, "text/csv; charset=utf-8", $"eventseat-orders-{DateTime.UtcNow:yyyyMMdd}.csv");
+    }
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard([FromQuery] AdminOrderFilter filter, CancellationToken ct)
     {

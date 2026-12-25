@@ -43,6 +43,16 @@ public sealed class HoldsController(HoldService holds, ConfirmService confirmati
             result.Receipt);
     }
 
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Release(Guid id, CancellationToken ct)
+    {
+        if (id == Guid.Empty)
+            return HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Cần mã giữ ghế hợp lệ.");
+
+        await holds.ReleaseAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, ct);
+        return NoContent();
+    }
+
     [HttpGet("current")]
     public async Task<ActionResult<List<HoldView>>> Current([FromQuery] Guid showtimeId, CancellationToken ct)
     {

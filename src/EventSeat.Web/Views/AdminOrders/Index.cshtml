@@ -9,7 +9,10 @@
 
 <header class="page-heading admin-heading">
     <h1 class="mb-0">Quản trị đơn hàng</h1>
-    <a class="btn btn-outline-dark" asp-action="Dashboard" asp-all-route-data="filters">Xem dashboard</a>
+    <div class="d-flex gap-2 flex-wrap">
+        <a class="btn btn-outline-dark" asp-action="ExportCsv" asp-all-route-data="filters">Xuất CSV</a>
+        <a class="btn btn-outline-dark" asp-action="Dashboard" asp-all-route-data="filters">Xem dashboard</a>
+    </div>
 </header>
 
 <partial name="_Filters" model="Model.Filters" />

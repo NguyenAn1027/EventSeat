@@ -5,8 +5,8 @@
     <h1>Sự kiện dành cho bạn.</h1>
     <p>Những cuộc hẹn đáng mong đợi, ngay tại đây.</p>
 </header>
-<form id="event-search" asp-action="Index" method="get" class="search-bar" data-search-url="@Url.Action("Search", "Events")">
-    <div class="flex-grow-1">
+<form id="event-search" asp-action="Index" method="get" class="search-bar flex-wrap" data-search-url="@Url.Action("Search", "Events")">
+    <div class="flex-grow-1" style="min-width: 180px;">
         <label for="q" class="form-label">Bạn muốn tìm gì?</label>
         <input id="q" name="q" maxlength="100" value="@Model.Results.Query" class="form-control" placeholder="Tên sự kiện…" />
     </div>
@@ -22,6 +22,27 @@
             {
                 <option value="@Model.Results.Category" selected>@Model.Results.Category</option>
             }
+        </select>
+    </div>
+    <div style="width: 135px;">
+        <label for="minPrice" class="form-label">Giá từ (₫)</label>
+        <input id="minPrice" name="minPrice" type="number" min="0" step="10000" value="@ViewData["MinPrice"]" class="form-control" placeholder="0" />
+    </div>
+    <div style="width: 135px;">
+        <label for="maxPrice" class="form-label">Giá đến (₫)</label>
+        <input id="maxPrice" name="maxPrice" type="number" min="0" step="10000" value="@ViewData["MaxPrice"]" class="form-control" placeholder="500000" />
+    </div>
+    <div style="width: 160px;">
+        <label for="date" class="form-label">Ngày diễn</label>
+        <input id="date" name="date" type="date" value="@ViewData["Date"]" class="form-control" />
+    </div>
+    <div style="width: 165px;">
+        <label for="sort" class="form-label">Sắp xếp</label>
+        <select id="sort" name="sort" class="form-select">
+            <option value="" selected="@(string.IsNullOrEmpty(ViewData["Sort"] as string))">Tên (A–Z)</option>
+            <option value="soonest" selected="@(ViewData["Sort"] as string == "soonest")">Sắp diễn ra</option>
+            <option value="price_asc" selected="@(ViewData["Sort"] as string == "price_asc")">Giá thấp → cao</option>
+            <option value="price_desc" selected="@(ViewData["Sort"] as string == "price_desc")">Giá cao → thấp</option>
         </select>
     </div>
     <button class="btn btn-dark" type="submit">Tìm sự kiện</button>

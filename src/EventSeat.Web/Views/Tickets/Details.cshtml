@@ -34,7 +34,12 @@
             <h2 id="ticket-qr-heading">Mã QR của vé</h2>
             @if (Model.QrPng is string png)
             {
-                <img id="ticket-qr-image" class="img-fluid d-block" src="data:image/png;base64,@png" alt="Mã QR vé ghế @ticket.SeatLabel" />
+                <img id="ticket-qr-image" class="img-fluid d-block mb-3" src="data:image/png;base64,@png" alt="Mã QR vé ghế @ticket.SeatLabel" />
+                <button type="button" class="btn btn-outline-dark btn-sm"
+                        data-payload-url="@Url.Action("QrPayload", "Tickets", new { id = ticket.Id })"
+                        onclick="fetch(this.dataset.payloadUrl,{credentials:'same-origin'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>navigator.clipboard?.writeText(t)).then(()=>this.textContent='Đã sao chép mã check-in').catch(()=>this.textContent='Không sao chép được');">
+                    Sao chép mã check-in
+                </button>
             }
             else
             {

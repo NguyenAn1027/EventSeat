@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · EventSeat</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" />
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
@@ -13,7 +16,7 @@
         <nav class="container d-flex align-items-center justify-content-between gap-3 flex-wrap" aria-label="Điều hướng chính">
             <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark" aria-hidden="true">E</span> EventSeat.</a>
             <div class="site-nav d-flex align-items-center gap-3 flex-wrap">
-                <a asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
+                <a class="@(string.Equals(ViewContext.RouteData.Values["controller"]?.ToString(), "Events", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="Events" asp-action="Index">Khám phá sự kiện</a>
                 <partial name="_LoginPartial" />
             </div>
         </nav>

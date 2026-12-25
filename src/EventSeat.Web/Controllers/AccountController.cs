@@ -88,4 +88,42 @@ public sealed class AccountController(UserManager<IdentityUser> users, SignInMan
         TempData["Message"] = "Bạn đã đăng xuất.";
         return LocalRedirect(SafeReturn(returnUrl));
     }
+
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [HttpGet("Profile")]
+    public async Task<IActionResult> Profile(CancellationToken ct)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return NotFound();
+        var userRoles = await users.GetRolesAsync(user);
+        var orderCount = await db.Orders.AsNoTracking().CountAsync(o => o.UserId == user.Id, ct);
+        var ticketCount = await db.Tickets.AsNoTracking().CountAsync(t => t.Order.UserId == user.Id, ct);
+        ViewData["Email"] = user.Email;
+        ViewData["Roles"] = string.Join(", ", userRoles);
+        ViewData["OrderCount"] = orderCount;
+        ViewData["TicketCount"] = ticketCount;
+        return View();
+    }
+
+    [Microsoft.AspNetCore.Authorization.Authorize]
+    [HttpPost("Profile/Password")]
+    public async Task<IActionResult> ChangePassword(string currentPassword, string newPassword, string confirmPassword, CancellationToken ct)
+    {
+        var user = await users.GetUserAsync(User);
+        if (user is null) return NotFound();
+        if (string.IsNullOrWhiteSpace(newPassword) || newPassword != confirmPassword)
+        {
+            TempData["ProfileError"] = "Mật khẩu mới và xác nhận mật khẩu không khớp.";
+            return RedirectToAction(nameof(Profile));
+        }
+        var result = await users.ChangePasswordAsync(user, currentPassword ?? "", newPassword);
+        if (!result.Succeeded)
+        {
+            TempData["ProfileError"] = string.Join(" ", result.Errors.Select(e => e.Description).Distinct());
+            return RedirectToAction(nameof(Profile));
+        }
+        await signIn.RefreshSignInAsync(user);
+        TempData["Message"] = "Đổi mật khẩu thành công.";
+        return RedirectToAction(nameof(Profile));
+    }
 }
