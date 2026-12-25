@@ -1,0 +1,115 @@
+@model EventSeat.Web.Controllers.AdminStressLabPage
+@using EventSeat.Web.Modules.Catalog
+@{
+    ViewData["Title"] = "Stress Lab";
+}
+
+<header class="page-heading admin-heading">
+    <div>
+        <p class="eyebrow">KIỂM THỬ ĐỒNG THỜI TRỰC TIẾP</p>
+        <h1 class="mb-0">Stress Lab — Tranh ghế</h1>
+    </div>
+</header>
+
+@if (Model.Error is not null)
+{
+    <p class="alert alert-danger" role="alert">@Model.Error</p>
+}
+
+<section class="form-panel mb-4">
+    <p class="muted">
+        Phát đồng thời nhiều transaction PostgreSQL (<code>READ COMMITTED</code> + <code>FOR UPDATE</code> row lock) cùng tranh giữ <strong>1 ghế duy nhất</strong>.
+        Sau khi kiểm toán DB xong, lượt giữ giả lập sẽ tự động dọn sạch để ghế sẵn sàng cho lần demo tiếp theo.
+    </p>
+    <form method="post" asp-action="Index" class="row g-3 align-items-end">
+        @Html.AntiForgeryToken()
+        <div class="col-12 col-md-7">
+            <label for="seatId" class="form-label">Ghế mục tiêu</label>
+            <select id="seatId" name="seatId" class="form-select">
+                @foreach (var seat in Model.Seats)
+                {
+                    <option value="@seat.Id" selected="@(Model.SelectedSeatId == seat.Id)">
+                        @seat.EventTitle · @seat.Label (@seat.Status)
+                    </option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-3">
+            <label for="requestCount" class="form-label">Số request đồng thời</label>
+            <select id="requestCount" name="requestCount" class="form-select">
+                @foreach (var count in new[] { 10, 25, 50, 100 })
+                {
+                    <option value="@count" selected="@(Model.RequestCount == count)">@count requests</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-2">
+            <button type="submit" class="btn btn-lime w-100">Chạy Stress Test</button>
+        </div>
+    </form>
+</section>
+
+@if (Model.Report is { } r)
+{
+    var pass = r.WonCount == 1 && r.ConflictCount == r.TotalRequests - 1 && r.ErrorCount == 0 && r.AuditedActiveHolds == 1;
+    var wonPct = (double)r.WonCount / r.TotalRequests * 100.0;
+    var conflictPct = (double)r.ConflictCount / r.TotalRequests * 100.0;
+    var errorPct = (double)r.ErrorCount / r.TotalRequests * 100.0;
+
+    <section class="form-panel">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h2 class="mb-0">Kết quả: @r.EventTitle — Ghế @r.SeatLabel</h2>
+            <span class="status-pill @(pass ? "status-published" : "status-draft")">
+                @(pass ? "✓ PASS — Không đặt trùng" : "⚠ Cần kiểm tra")
+            </span>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="border rounded-3 p-3 bg-white h-100">
+                    <div class="small muted">Thắng (HTTP 201)</div>
+                    <div class="fs-2 fw-bold text-success">@r.WonCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="border rounded-3 p-3 bg-white h-100">
+                    <div class="small muted">Bị chặn (HTTP 409)</div>
+                    <div class="fs-2 fw-bold text-warning-emphasis">@r.ConflictCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="border rounded-3 p-3 bg-white h-100">
+                    <div class="small muted">Lỗi hệ thống (500)</div>
+                    <div class="fs-2 fw-bold @(r.ErrorCount == 0 ? "text-success" : "text-danger")">@r.ErrorCount</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="border rounded-3 p-3 bg-white h-100">
+                    <div class="small muted">Kiểm toán DB (Active)</div>
+                    <div class="fs-2 fw-bold text-success">@r.AuditedActiveHolds</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress mb-3" style="height: 28px;" role="img" aria-label="Tỉ lệ kết quả request">
+            <div class="progress-bar bg-success fw-semibold" style="width: @wonPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">@r.WonCount</div>
+            <div class="progress-bar bg-warning text-dark fw-semibold" style="width: @conflictPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">@r.ConflictCount bị chặn</div>
+            @if (r.ErrorCount > 0)
+            {
+                <div class="progress-bar bg-danger fw-semibold" style="width: @errorPct.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%">@r.ErrorCount lỗi</div>
+            }
+        </div>
+
+        <p class="small muted mb-0">
+            Thời gian tổng: <strong>@r.TotalWallMs ms</strong> ·
+            Độ trễ Min: <strong>@r.MinMs ms</strong> ·
+            Avg: <strong>@r.AvgMs ms</strong> ·
+            P95: <strong>@r.P95Ms ms</strong> ·
+            Max: <strong>@r.MaxMs ms</strong>
+        </p>
+        @if (!string.IsNullOrWhiteSpace(r.Warning))
+        {
+            <p class="small text-danger mt-2 mb-0">Chi tiết lỗi đầu tiên: <code>@r.Warning</code></p>
+        }
+    </section>
+}

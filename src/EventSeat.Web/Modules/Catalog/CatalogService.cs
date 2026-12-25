@@ -12,7 +12,8 @@ public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Sea
 public sealed class CatalogService(ApplicationDbContext db)
 {
     public const int PageSize = 12;
-    public async Task<EventListPage> SearchAsync(string? q, string? category, int page, CancellationToken ct)
+    public async Task<EventListPage> SearchAsync(string? q, string? category, int page, CancellationToken ct,
+        decimal? minPrice = null, decimal? maxPrice = null, DateOnly? date = null, string? sort = null)
     {
         q = q?.Trim() ?? "";
         category = category?.Trim() ?? "";
@@ -26,16 +27,35 @@ public sealed class CatalogService(ApplicationDbContext db)
                 .ToLower().Contains(keyword));
         }
         if (category.Length > 0) query = query.Where(e => e.Category == category);
-        var items = await query.OrderBy(e => e.Title).ThenBy(e => e.Id)
+        if (minPrice is { } min && min >= 0)
+            query = query.Where(e => e.Showtimes.Any(s => s.SalesCloseAt > now && s.Seats.Any(seat => seat.Price >= min)));
+        if (maxPrice is { } max && max >= 0)
+            query = query.Where(e => e.Showtimes.Any(s => s.SalesCloseAt > now && s.Seats.Any(seat => seat.Price <= max)));
+        if (date is { } d)
+        {
+            var fromUtc = VietnamTime.ToUtc(d.ToDateTime(TimeOnly.MinValue));
+            var beforeUtc = VietnamTime.ToUtc(d.AddDays(1).ToDateTime(TimeOnly.MinValue));
+            query = query.Where(e => e.Showtimes.Any(s => s.SalesCloseAt > now && s.StartsAt >= fromUtc && s.StartsAt < beforeUtc));
+        }
+
+        var projected = query.Select(e => new
+        {
+            e.Id, e.Title, e.Category,
+            StartsAt = e.Showtimes.Where(s => s.SalesCloseAt > now).Min(s => (DateTime?)s.StartsAt),
+            FromPrice = e.Showtimes.Where(s => s.SalesCloseAt > now).SelectMany(s => s.Seats).Min(s => (decimal?)s.Price)
+        });
+
+        projected = sort switch
+        {
+            "soonest" => projected.OrderBy(e => e.StartsAt == null).ThenBy(e => e.StartsAt).ThenBy(e => e.Title),
+            "price_asc" => projected.OrderBy(e => e.FromPrice == null).ThenBy(e => e.FromPrice).ThenBy(e => e.Title),
+            "price_desc" => projected.OrderBy(e => e.FromPrice == null).ThenByDescending(e => e.FromPrice).ThenBy(e => e.Title),
+            _ => projected.OrderBy(e => e.Title).ThenBy(e => e.Id)
+        };
+
+        var items = await projected
             .Skip((page - 1) * PageSize).Take(PageSize + 1)
-            .Select(e => new
-            {
-                e.Id, e.Title, e.Category,
-                OpenShowtimes = e.Showtimes.Where(s => s.SalesCloseAt > now)
-            })
-            .Select(e => new EventCard(e.Id, e.Title, e.Category,
-                e.OpenShowtimes.Min(s => (DateTime?)s.StartsAt),
-                e.OpenShowtimes.SelectMany(s => s.Seats).Min(s => (decimal?)s.Price)))
+            .Select(e => new EventCard(e.Id, e.Title, e.Category, e.StartsAt, e.FromPrice))
             .ToListAsync(ct);
         return new EventListPage(items.Take(PageSize).ToList(), q, category, page, page < 10000 && items.Count > PageSize);
     }

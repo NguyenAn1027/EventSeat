@@ -44,6 +44,8 @@ public sealed class TicketsController(ApplicationDbContext db, TicketQrService q
                 t.ShowtimeSeat.Showtime.StartsAt, t.ShowtimeSeat.Showtime.Venue.Name, t.ShowtimeSeat.Showtime.Venue.Address,
                 t.Order.ConfirmedAt, t.ShowtimeSeat.Label, t.HoldItem.PriceSnapshot))
             .SingleOrDefaultAsync(ct);
-        return ticket is null ? NotFound() : View(new TicketDetailsPage(ticket, qr.Render(ticket.Id, HttpContext.TraceIdentifier)));
+        if (ticket is null) return NotFound();
+        ViewData["QrPayload"] = qr.BuildPayload(ticket.Id);
+        return View(new TicketDetailsPage(ticket, qr.Render(ticket.Id, HttpContext.TraceIdentifier)));
     }
 }

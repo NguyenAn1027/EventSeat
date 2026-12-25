@@ -25,6 +25,7 @@ public sealed class Ticket
     public HoldItem HoldItem { get; set; } = null!;
     public Guid ShowtimeSeatId { get; set; }
     public ShowtimeSeat ShowtimeSeat { get; set; } = null!;
+    public DateTime? CheckedInAt { get; set; }
 }
 
 public sealed record OrderReceipt(Guid OrderId, decimal Total, DateTime ConfirmedAt, int TicketCount);

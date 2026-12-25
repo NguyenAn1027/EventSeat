@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" fill="none">
+  <defs>
+    <radialGradient id="festivalGlow" cx="25%" cy="20%" r="65%">
+      <stop offset="0%" stop-color="#d9f877" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#3b2642" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="480" height="280" fill="#3b2642"/>
+  <rect width="480" height="280" fill="url(#festivalGlow)"/>
+  <circle cx="115" cy="65" r="42" fill="#d9f877" opacity="0.28"/>
+  <path d="M0 225 L90 165 L180 210 L290 150 L400 205 L480 175 L480 280 L0 280 Z" fill="#231428" opacity="0.82"/>
+  <g fill="#f3ca60" opacity="0.75">
+    <circle cx="310" cy="70" r="3"/>
+    <circle cx="365" cy="105" r="2.5"/>
+    <circle cx="420" cy="55" r="3.5"/>
+  </g>
+</svg>

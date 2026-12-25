@@ -1,22 +1,29 @@
 @using EventSeat.Web.Modules.Accounts
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+}
 @if (User.Identity?.IsAuthenticated == true)
 {
     @if (User.IsInRole(AccountRoles.User))
     {
-        <a asp-controller="Tickets" asp-action="Index">Vé của tôi</a>
+        <a class="@(string.Equals(currentController, "Tickets", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="Tickets" asp-action="Index">Vé của tôi</a>
     }
     @if (User.IsInRole(AccountRoles.Admin))
     {
-        <a asp-controller="AdminEvents" asp-action="Index">Quản trị sự kiện</a>
-        <a asp-controller="AdminOrders" asp-action="Index">Đơn hàng</a>
-        <a asp-controller="AdminOrders" asp-action="Dashboard">Dashboard</a>
+        <a class="@(string.Equals(currentController, "AdminEvents", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="AdminEvents" asp-action="Index">Quản trị sự kiện</a>
+        <a class="@(string.Equals(currentController, "AdminOrders", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="AdminOrders" asp-action="Index">Đơn hàng</a>
+        <a class="@(string.Equals(currentController, "AdminOrders", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Dashboard", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="AdminOrders" asp-action="Dashboard">Dashboard</a>
+        <a class="@(string.Equals(currentController, "AdminCheckIn", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="AdminCheckIn" asp-action="Index">Check-in</a>
+        <a class="@(string.Equals(currentController, "AdminStressLab", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="AdminStressLab" asp-action="Index">Stress Lab</a>
     }
+    <a class="@(string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Profile", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="Account" asp-action="Profile">Hồ sơ</a>
     <form asp-controller="Account" asp-action="Logout" method="post">
         <button class="btn btn-outline-dark btn-sm" type="submit">Đăng xuất</button>
     </form>
 }
 else
 {
-    <a asp-controller="Account" asp-action="Register">Đăng ký</a>
+    <a class="@(string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase) && string.Equals(currentAction, "Register", StringComparison.OrdinalIgnoreCase) ? "is-active" : null)" asp-controller="Account" asp-action="Register">Đăng ký</a>
     <a class="btn btn-dark btn-sm" asp-controller="Account" asp-action="Login">Đăng nhập</a>
 }
