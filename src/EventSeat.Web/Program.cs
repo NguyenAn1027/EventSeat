@@ -13,8 +13,7 @@ using Microsoft.EntityFrameworkCore;
 var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseConfiguration.GetConnectionString(builder.Configuration);
 builder.Services.AddDbContextFactory<ApplicationDbContext>(
-    o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0))
-        .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning)), ServiceLifetime.Scoped);
+    o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0)), ServiceLifetime.Scoped);
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
 {
     o.SignIn.RequireConfirmedAccount = false; // MVP has no email delivery.
@@ -61,11 +60,7 @@ if (args.Contains("--initialize-database"))
     if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
         throw new InvalidOperationException("Demo initialization is restricted to Development or Testing.");
     using var scope = app.Services.CreateScope();
-    var initDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await initDb.Database.MigrateAsync();
-    await initDb.Database.ExecuteSqlRawAsync("""
-        ALTER TABLE "Tickets" ADD COLUMN IF NOT EXISTS "CheckedInAt" timestamp with time zone;
-        """);
+    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
     await DemoSeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
     return;
 }
