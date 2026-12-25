@@ -35,16 +35,11 @@
             @if (Model.QrPng is string png)
             {
                 <img id="ticket-qr-image" class="img-fluid d-block mb-3" src="data:image/png;base64,@png" alt="Mã QR vé ghế @ticket.SeatLabel" />
-                @if (ViewData["QrPayload"] is string payload)
-                {
-                    <div class="mt-2">
-                        <label for="ticket-qr-payload" class="form-label small fw-semibold">Chuỗi QR (dùng để demo check-in)</label>
-                        <div class="input-group input-group-sm">
-                            <input id="ticket-qr-payload" type="text" class="form-control code-input" value="@payload" readonly />
-                            <button type="button" class="btn btn-outline-dark" onclick="navigator.clipboard?.writeText(document.getElementById('ticket-qr-payload').value);this.textContent='Đã chép';">Sao chép</button>
-                        </div>
-                    </div>
-                }
+                <button type="button" class="btn btn-outline-dark btn-sm"
+                        data-payload-url="@Url.Action("QrPayload", "Tickets", new { id = ticket.Id })"
+                        onclick="fetch(this.dataset.payloadUrl,{credentials:'same-origin'}).then(r=>r.ok?r.text():Promise.reject()).then(t=>navigator.clipboard?.writeText(t)).then(()=>this.textContent='Đã sao chép mã check-in').catch(()=>this.textContent='Không sao chép được');">
+                    Sao chép mã check-in
+                </button>
             }
             else
             {

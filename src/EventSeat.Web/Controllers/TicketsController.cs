@@ -45,7 +45,18 @@ public sealed class TicketsController(ApplicationDbContext db, TicketQrService q
                 t.Order.ConfirmedAt, t.ShowtimeSeat.Label, t.HoldItem.PriceSnapshot))
             .SingleOrDefaultAsync(ct);
         if (ticket is null) return NotFound();
-        ViewData["QrPayload"] = qr.BuildPayload(ticket.Id);
         return View(new TicketDetailsPage(ticket, qr.Render(ticket.Id, HttpContext.TraceIdentifier)));
+    }
+
+    [HttpGet("{id:guid}/qr-payload")]
+    public async Task<IActionResult> QrPayload(Guid id, CancellationToken ct)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var admin = User.IsInRole(AccountRoles.Admin);
+        var exists = await db.Tickets.AsNoTracking()
+            .AnyAsync(t => t.Id == id && t.Order.Status == OrderStatus.Confirmed && (admin || t.Order.UserId == userId), ct);
+        if (!exists) return NotFound();
+        var payload = qr.BuildPayload(id);
+        return payload is null ? StatusCode(StatusCodes.Status503ServiceUnavailable) : Content(payload, "text/plain; charset=utf-8");
     }
 }
