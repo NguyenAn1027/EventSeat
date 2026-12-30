@@ -6,6 +6,7 @@ EventSeat chạy trong một tiến trình ASP.NET Core MVC. Cùng một ứng d
 flowchart LR
   Browser[Trình duyệt] -->|HTML và biểu mẫu| MVC[ASP.NET Core MVC]
   Browser -->|Fetch| MVC
+  MVC -->|SignalR| Browser
   MVC --> Identity[Identity]
   MVC --> Catalog[Catalog]
   MVC --> Booking[Booking]
@@ -21,7 +22,7 @@ flowchart LR
 | Điểm bắt đầu | Trách nhiệm |
 |---|---|
 | [Program.cs](../src/EventSeat.Web/Program.cs) | Đăng ký dịch vụ, cấu hình cookie, chính sách Admin, chống giả mạo yêu cầu, khởi tạo dữ liệu và kiểm tra sức khỏe. |
-| [Controllers](../src/EventSeat.Web/Controllers) | Đọc tham số, kiểm tra quyền, trả Razor, JSON hoặc CSV. Check-in và Stress Lab thực hiện giao dịch trực tiếp trong controller tương ứng. |
+| [Controllers](../src/EventSeat.Web/Controllers) | Đọc tham số, kiểm tra quyền, trả Razor, JSON hoặc CSV. Check-in cập nhật vé có điều kiện. Stress Lab gọi [StressLabService](../src/EventSeat.Web/Modules/Administration/StressLabService.cs) để thử tranh ghế và dọn dữ liệu. |
 | [Catalog](../src/EventSeat.Web/Modules/Catalog) | Truy vấn sự kiện công khai, lịch diễn, giá và chuyển đổi thời gian Việt Nam. |
 | [Booking](../src/EventSeat.Web/Modules/Booking) | Tạo và hủy lượt giữ, xác nhận đơn, xử lý yêu cầu gửi lại, phát vé và tạo QR. |
 | [Administration](../src/EventSeat.Web/Modules/Administration) | Quản lý sự kiện, suất diễn, xem đơn, xuất dữ liệu và tính số liệu dashboard. |
@@ -42,6 +43,21 @@ MVC kiểm tra token chống giả mạo trên các yêu cầu thay đổi dữ 
 2. Trình duyệt lấy JSON sơ đồ theo suất. `HoldService` khóa ghế, xác định hạn theo giờ cơ sở dữ liệu rồi ghi giá tại lúc giữ.
 3. `ConfirmService` kiểm tra lại lượt giữ, ghi đơn và vé trong cùng giao dịch. [ADR-002](adr/002-seat-concurrency.md) mô tả thứ tự khóa và xử lý khi gửi lại.
 4. Khi mở trang vé, `TicketQrService` tạo QR từ ID vé đã phát hành. [ADR-003](adr/003-ticketing-qr.md) mô tả điều kiện ghi nhận vào cửa.
+
+## Cập nhật thời gian thực
+
+[LiveUpdates.cs](../src/EventSeat.Web/Modules/Booking/LiveUpdates.cs) định nghĩa hai hub. [realtime.js](../src/EventSeat.Web/wwwroot/js/realtime.js) quản lý kết nối, trạng thái hiển thị và việc kết nối lại.
+
+| Luồng | Máy chủ | Trình duyệt |
+|---|---|---|
+| Sơ đồ ghế | Sau khi giao dịch giữ, trả hoặc đặt hoàn tất, `SeatNotifier` gửi ID suất tới nhóm đang xem suất đó. | Đăng ký lại nhóm khi đổi suất hoặc kết nối lại. Tải sơ đồ và lượt giữ của chính tài khoản qua Fetch. Việc tải lại mỗi 4 giây xử lý cả trường hợp hết hạn. |
+| Live Monitor | `StressLabService` đưa tiến độ vào hàng đợi để gửi cho tài khoản Admin đang chạy thử. Giao dịch không phải chờ gửi SignalR. | Lọc theo `runId`. Khi POST hoàn tất, lấy toàn bộ kết quả từ `report.attempts` để bù thông báo bị lỡ. |
+
+Cấu hình hiện tại chạy một tiến trình web. Nhóm SignalR và giới hạn một lượt Stress Lab cùng lúc có phạm vi trong tiến trình đó. Khi triển khai nhiều tiến trình, cần bổ sung cơ chế phân phối thông báo và điều phối lượt thử giữa các máy. Khóa ghế và ràng buộc phát vé vẫn do PostgreSQL thực thi.
+
+## Thư viện trình duyệt
+
+Ứng dụng phục vụ trực tiếp [SignalR JS 10.0.0](../src/EventSeat.Web/wwwroot/lib/signalr/LICENSE.txt) và [jsQR 1.4.0](../src/EventSeat.Web/wwwroot/lib/jsqr/LICENSE) từ `wwwroot/lib` cùng giấy phép tương ứng. Hai thư viện này không yêu cầu chạy npm khi khởi động. [check-in.js](../src/EventSeat.Web/wwwroot/js/check-in.js) đọc QR trong trình duyệt và gửi mã về MVC để xác thực.
 
 ## Chạy bằng .NET CLI
 

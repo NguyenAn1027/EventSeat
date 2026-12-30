@@ -10,7 +10,13 @@ Sau khi kiểm tra quyền chủ vé hoặc Admin, [TicketsController](../../src
 
 Máy chủ dùng một cặp cấu hình `TicketQr:KeyId` và `TicketQr:SigningKey`. Nếu thiếu khóa, trang vẫn hiển thị thông tin vé cùng lựa chọn tải lại. Khi thay khóa, mã đã sao chép trước đó có thể không còn được chấp nhận. Giữ nguyên cấu hình khi thử khởi động lại.
 
-## Tại cửa
+## Nhận mã tại cửa
+
+Admin có thể nhập mã thủ công hoặc bật camera trên localhost hay HTTPS. Sau khi được cấp quyền, trình duyệt ưu tiên camera sau và dùng jsQR đọc vùng trong khung. Hình ảnh được xử lý trên thiết bị. Khi nhận dạng chuỗi vé EventSeat, trình duyệt dừng camera và gửi trường `code` cùng token chống giả mạo tới `POST /admin/checkin`.
+
+Cả hai cách nhập dùng chung quy trình xác thực. Việc đọc được QR chưa đủ để cho khách vào. Chỉ chấp nhận kết quả `ok` từ máy chủ. Nếu mất phản hồi sau khi gửi, kiểm tra lịch sử trước khi thử lại.
+
+## Ghi nhận lần sử dụng đầu tiên
 
 [AdminCheckInController](../../src/EventSeat.Web/Controllers/AdminCheckInController.cs) kiểm tra mã rồi chạy phép cập nhật có điều kiện bên trong giao dịch.
 

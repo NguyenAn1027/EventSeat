@@ -29,7 +29,7 @@ public sealed class Ticket
 }
 
 public sealed record OrderReceipt(Guid OrderId, decimal Total, DateTime ConfirmedAt, int TicketCount);
-public sealed record OrderConfirmation(OrderReceipt Receipt, bool Created);
+public sealed record OrderConfirmation(OrderReceipt Receipt, bool Created, Guid ShowtimeId = default);
 
 public sealed record OrderSeat(Guid TicketId, string Label, decimal Price);
 public sealed record OrderDetails(Guid Id, string EventTitle, DateTime StartsAt, string VenueName,

@@ -12,7 +12,7 @@ namespace EventSeat.Web.Controllers;
 [Route("api/holds")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [HoldErrors]
-public sealed class HoldsController(HoldService holds, ConfirmService confirmations) : ControllerBase
+public sealed class HoldsController(HoldService holds, ConfirmService confirmations, SeatNotifier notifier) : ControllerBase
 {
     [HttpPost]
     [RequestSizeLimit(8192)]
@@ -26,6 +26,7 @@ public sealed class HoldsController(HoldService holds, ConfirmService confirmati
             return HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Chọn từ 1 đến 8 ghế khác nhau cho một suất diễn.");
 
         var result = await holds.CreateAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, key, input.ShowtimeId, seatIds, ct);
+        await notifier.ChangedAsync(input.ShowtimeId);
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
@@ -39,6 +40,7 @@ public sealed class HoldsController(HoldService holds, ConfirmService confirmati
 
         var result = await confirmations.ConfirmAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, key, ct);
         if (!result.Created) return Ok(result.Receipt);
+        await notifier.ChangedAsync(result.ShowtimeId);
         return Created(Url.Action(nameof(OrdersController.Details), "Orders", new { id = result.Receipt.OrderId }),
             result.Receipt);
     }
@@ -49,7 +51,8 @@ public sealed class HoldsController(HoldService holds, ConfirmService confirmati
         if (id == Guid.Empty)
             return HoldErrorsAttribute.Result(HttpContext, 400, "VALIDATION_ERROR", "Cần mã giữ ghế hợp lệ.");
 
-        await holds.ReleaseAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, ct);
+        var showId = await holds.ReleaseAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, id, ct);
+        await notifier.ChangedAsync(showId);
         return NoContent();
     }
 

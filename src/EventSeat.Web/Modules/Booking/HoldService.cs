@@ -21,7 +21,7 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         }, ct);
     }
 
-    private static async Task<HoldView> ReserveAsync(
+    internal static async Task<HoldView> ReserveAsync(
         ApplicationDbContext db, string userId, Guid showtimeId, Guid[] seatIds, CancellationToken ct)
     {
         var parentId = await db.Showtimes.AsNoTracking().Where(x => x.Id == showtimeId)
@@ -75,7 +75,7 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         return new HoldView(hold.Id, items, items.Sum(s => s.Price), hold.ExpiresAt, decision);
     }
 
-    public async Task ReleaseAsync(string userId, Guid holdId, CancellationToken ct)
+    public async Task<Guid> ReleaseAsync(string userId, Guid holdId, CancellationToken ct)
     {
         await using var db = await contexts.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.ReadCommitted, ct);
@@ -99,6 +99,7 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
             await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct);
+        return hold.ShowtimeId;
     }
 
     public async Task<List<HoldView>> CurrentAsync(string userId, Guid showtimeId, CancellationToken ct)

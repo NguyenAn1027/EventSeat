@@ -1,4 +1,4 @@
-# Giao tiếp HTTP của EventSeat
+# HTTP API và SignalR của EventSeat
 
 ## Danh mục, tài khoản và quản trị sự kiện
 
@@ -107,11 +107,27 @@ Các đường dẫn sau yêu cầu Admin. Các biểu mẫu POST dùng token ch
 | Phương thức và đường dẫn | Đầu vào | Kết quả |
 |---|---|---|
 | `GET /admin/orders/export` | Bộ lọc sự kiện, suất và ngày như danh sách đơn | Tệp CSV UTF-8, tối đa 5.000 đơn, tên `eventseat-orders-YYYYMMDD.csv` |
-| `GET /admin/checkin` | Không có | Biểu mẫu và số vé đã dùng trên tổng số vé |
+| `GET /admin/checkin` | Không có | Biểu mẫu, bộ đếm và tối đa 5 lượt vào cửa gần nhất |
 | `POST /admin/checkin` | `code` là chuỗi có chữ ký | Trang HTML hiển thị `ok`, `already_used`, `invalid` hoặc `not_found` theo kết quả xử lý |
-| `GET /admin/stress-lab` | Không có | Trang chọn ghế và số giao dịch thử |
-| `POST /admin/stress-lab` | `seatId`, `requestCount` mặc định 50, giới hạn 5–100 | Trang kết quả, thống kê giao dịch và thời gian xử lý |
+| `GET /admin/stress-lab` | Không có | Danh sách sự kiện và suất mở bán. Sơ đồ được tải theo suất từ API ghế. |
+| `POST /admin/stress-lab` | Biểu mẫu có token, `seatId`, `runId` (GUID tùy chọn cho Live Monitor), `requestCount` thuộc 10, 25, 50, 100 (mặc định 50) | JSON gồm `label` và `report`. Trả 400 khi tham số sai, 409 nếu ghế không khả dụng hoặc có lượt thử khác đang chạy, 503 nếu không thể hoàn tất. |
 
-Các trạng thái check-in là kết quả nghiệp vụ trên trang HTML. Hai lần gửi mã có thể cùng nhận HTTP 200 nhưng chỉ một lần được phép vào cửa.
+Các trạng thái check-in là kết quả nghiệp vụ trên trang HTML. Hai lần gửi mã có thể cùng nhận HTTP 200 nhưng chỉ một lần được phép vào cửa. Cả camera và nhập thủ công đều gửi trường `code`.
+
+### Báo cáo Stress Lab
+
+| Trường trong `report` | Ý nghĩa |
+|---|---|
+| `total`, `workers`, `peak` | Số yêu cầu, số kết nối dành cho bài thử và số giao dịch mở đồng thời cao nhất. |
+| `won`, `conflicts`, `errors` | Số lượt giữ thành công, số xung đột do ghế không khả dụng và số lỗi khác. |
+| `active`, `cleaned`, `passed` | Số lượt giữ thử hợp lệ trước khi dọn, kết quả dọn và kết luận kiểm thử. Đạt khi chỉ có một lượt thắng và còn hiệu lực, mọi lượt khác đều xung đột, không có lỗi và đã dọn xong. |
+| `setupMs`, `wallMs` | Thời gian chuẩn bị kết nối và thời gian chạy nhóm yêu cầu, tính bằng mili giây. |
+| `minMs`, `avgMs`, `p95Ms`, `maxMs` | Thống kê thời gian xử lý từng yêu cầu. |
+| `attempts`, `errorCode` | Kết quả theo số thứ tự từ 1 và mã lỗi đầu tiên nếu có. |
+
+## SignalR
+
+- `/live/seats` cho phép khách gọi `Watch(showtimeId)` để theo dõi một suất. `SeatsChanged(showtimeId)` yêu cầu tải lại sơ đồ sau giao dịch. Kết nối lại cần gọi lại `Watch`.
+- `/live/monitor` yêu cầu quyền Admin. Máy chủ gửi `Progress(runId, { number, status, ms })` cho tài khoản chạy thử. Trạng thái gồm `running`, `won`, `conflict` và `error`. Dùng `report.attempts` từ POST để đối chiếu toàn bộ kết quả sau khi dọn dữ liệu.
 
 Mã nguồn liên quan nằm trong [Controllers](../src/EventSeat.Web/Controllers) và [các mô-đun nghiệp vụ](../src/EventSeat.Web/Modules).

@@ -1,6 +1,8 @@
 # Luồng giao diện
 
-Các ảnh dưới đây chụp từ EventSeat chạy trên Chrome với dữ liệu mẫu, ở trạng thái chưa đăng nhập.
+Ảnh chụp trên Chrome với dữ liệu mẫu. Danh mục và sơ đồ ghế hiển thị ở phiên khách. Check-in và Stress Lab yêu cầu tài khoản Admin.
+
+![Trang chủ EventSeat](images/home.png)
 
 ## Khám phá sự kiện
 
@@ -12,7 +14,7 @@ Từ trang chủ, chọn **Khám phá sự kiện** để tới danh mục. Ngư
 
 ## Xem suất và chọn ghế
 
-Trang chi tiết đặt lịch diễn, địa điểm và mức giá cạnh phần mô tả. Sân khấu nằm phía trên sơ đồ để người dùng định hướng. Mỗi ghế có mã, giá và trạng thái bằng chữ.
+Trang chi tiết đặt lịch diễn, địa điểm và mức giá cạnh phần mô tả. Sân khấu nằm phía trên sơ đồ để người dùng định hướng. Màu viền chia các hàng theo giá. Trỏ chuột hoặc dùng phím Tab để xem thông tin ghế. Khi chọn B3, bảng bên cạnh hiện giá, số ghế và tổng tiền.
 
 ![Sự kiện Đêm nhạc dưới ánh đèn với sáu hàng ghế và ba mức giá](images/seats.png)
 
@@ -26,16 +28,29 @@ Trang chi tiết đặt lịch diễn, địa điểm và mức giá cạnh ph�
 
 Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nhập tài khoản User, chọn tối đa 8 ghế và nhấn **Giữ ghế**. Kiểm tra tổng tiền cùng thời gian còn lại. Chọn **Hủy giữ ghế** nếu muốn trả ghế.
 
-[seat-map.js](../src/EventSeat.Web/wwwroot/js/seat-map.js) lên lịch tải lại trạng thái mỗi 4 giây và cập nhật đồng hồ mỗi giây. Nếu mất phản hồi khi xác nhận, dùng **Gửi lại xác nhận** để kiểm tra kết quả. Khi tải lại trang, chọn lượt giữ còn hạn trong mục **Ghế bạn đang giữ**.
+[seat-map.js](../src/EventSeat.Web/wwwroot/js/seat-map.js) nhận thông báo SignalR khi ghế được giữ, trả hoặc đặt. Trình duyệt vẫn đối chiếu trạng thái mỗi 4 giây để nhận biết lượt giữ hết hạn hoặc bù khi mất kết nối và cập nhật đồng hồ mỗi giây. Nếu mất phản hồi khi xác nhận, dùng **Gửi lại xác nhận** để kiểm tra kết quả. Khi tải lại trang, chọn lượt giữ còn hạn trong mục **Ghế bạn đang giữ**.
 
 ## Nhận vé và vào cửa
 
-Sau khi xác nhận, mở chi tiết đơn hoặc **Vé của tôi**. Chọn vé theo ghế, dùng **Sao chép mã check-in** và dán vào biểu mẫu Check-in trong phiên Admin. Mã có chữ ký khác với ID vé hiển thị trên trang.
+Sau khi xác nhận, mở chi tiết đơn hoặc **Vé của tôi**. Chọn vé theo ghế. Trong phiên Admin, mở **Check-in → Bật camera** trên localhost hoặc HTTPS rồi đưa QR vào khung. Trình duyệt đọc QR ngay trên thiết bị và gửi chuỗi mã để check-in tự động. Camera tắt sau khi đọc. Chọn **Quét vé tiếp theo** để tiếp tục. Khi không dùng camera, chọn **Sao chép mã check-in** trên vé và dán vào biểu mẫu. Mã có chữ ký khác với ID vé hiển thị trên trang.
+
+![Màn hình Check-in trước khi bật camera, với ô nhập mã và lịch sử vào cửa](images/checkin.png)
 
 Nhân viên đối chiếu tên sự kiện, giờ diễn, ghế và kết quả. Nếu vé đã dùng, trang hiển thị thời điểm sử dụng đầu tiên. Xem [các trạng thái trả về](adr/003-ticketing-qr.md).
+
+Màn hình hiển thị tối đa 5 vé vào cửa gần nhất trên toàn hệ thống. Bộ đếm và lịch sử cập nhật khi tải trang hoặc gửi mã. Nếu trình duyệt từ chối camera, ô nhập thủ công vẫn dùng được.
 
 ## Quản trị
 
 - **Sự kiện** cho phép chuẩn bị suất và sơ đồ khi còn nháp. Sau khi công bố, thông tin mô tả vẫn chỉnh được nhưng cấu trúc chỗ ngồi được khóa.
 - **Đơn hàng** và **Dashboard** dùng bộ lọc ngày xác nhận theo giờ Việt Nam. Muốn đối chiếu doanh thu, đặt cùng điều kiện trên hai trang và lưu ý CSV xuất tối đa 5.000 đơn.
-- **Stress Lab** mô phỏng nhiều giao dịch tranh cùng ghế trong một phiên Admin. [Kế hoạch kiểm thử](TEST_PLAN.md) mô tả cách thử với nhiều phiên độc lập.
+
+## Stress Lab
+
+**Stress Lab** mô phỏng nhiều giao dịch tranh cùng ghế trong một phiên Admin. **Live Monitor** hiển thị từng yêu cầu. Chọn một ô để xem kết quả và độ trễ. Mở lịch sử để so sánh 8 lượt gần nhất trong tab và xuất CSV.
+
+![Lưới 100 yêu cầu và bảng so sánh bốn mức tải](images/stress-lab.png)
+
+Ô xanh sáng là giao dịch thắng, xanh đậm là xung đột, đỏ là lỗi. P95 là mốc thời gian mà ít nhất 95% yêu cầu đã xử lý xong tính từ lúc từng yêu cầu bắt đầu. Lịch sử lưu trong `sessionStorage` của tab khi trình duyệt cho phép. Tải CSV trước khi đóng tab nếu cần giữ kết quả.
+
+[Kế hoạch kiểm thử](TEST_PLAN.md) mô tả cách thử với nhiều phiên độc lập.

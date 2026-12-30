@@ -1,8 +1,46 @@
-# Kết quả kiểm thử ngày 25/12/2026
+# Kết quả kiểm thử EventSeat
+
+## Live Monitor, đồng bộ ghế và check-in
+
+Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 52 giây, đạt 86/86 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
+
+Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome với dữ liệu thử. Mỗi yêu cầu phát một thông báo khi bắt đầu và một thông báo khi kết thúc.
+
+| Mức tải | Giữ được | Xung đột | Lỗi | Thông báo nhận được |
+|---:|---:|---:|---:|---:|
+| 10 | 1 | 9 | 0 | 20 |
+| 25 | 1 | 24 | 0 | 50 |
+| 50 | 1 | 49 | 0 | 100 |
+| 100 | 1 | 99 | 0 | 200 |
+
+- Live Monitor hiện đúng kết quả từng ô. Lịch sử có 4 lượt và CSV có 185 dòng dữ liệu. Khi chặn thư viện SignalR, báo cáo cuối vẫn khôi phục đủ kết quả ở mức 10.
+- Hai phiên độc lập thấy các thay đổi giữ, trả và đặt ghế. Sau khi chủ động đóng WebSocket, phiên quan sát kết nối lại và nhận được thông báo kể cả khi tắt polling. Phiên chặn SignalR vẫn nhận thay đổi qua polling.
+- Camera mô phỏng phát hình QR do EventSeat cấp. Lần đầu trả về `ok`, lần hai trả về `already_used` và số vé đã vào cửa giữ nguyên. Đã kiểm tra tắt camera, từ chối cấp quyền và nhập mã sai. Chưa thử camera vật lý.
+
+## Phạm vi xác minh
+
+Đã chạy lại xUnit cho phiên bản có SignalR. Các số liệu trên Chrome đo trên máy phát triển, không dùng để dự báo tải thực tế. Docker Compose và GitHub Actions của phiên bản này cần được xác nhận theo [workflow CI](../.github/workflows/ci.yml).
+
+## Đợt đo trước khi thêm Live Monitor
+
+Các số liệu sau đo trên trang Admin tại ghế A1 của sự kiện “Công nghệ và những ý tưởng mới”, PostgreSQL 17 với 130 kết nối tối đa. Mỗi dòng là một lần chạy, theo thứ tự tăng dần. Thời gian chuẩn bị kết nối tách khỏi thời gian tranh ghế.
+
+| Lượt | Đỉnh giao dịch đồng thời | Giữ được | Xung đột | Lỗi | Chuẩn bị (ms) | Tranh ghế (ms) | P95 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 10 | 1 | 9 | 0 | 392,5 | 1.390,6 | 1.385 |
+| 25 | 25 | 1 | 24 | 0 | 426,4 | 498 | 472,4 |
+| 50 | 50 | 1 | 49 | 0 | 668,2 | 760,1 | 718,1 |
+| 100 | 100 | 1 | 99 | 0 | 1.314,6 | 1.431,5 | 1.319,1 |
+
+Cả bốn lần đều ghi nhận đúng một lượt giữ hợp lệ trước khi dọn. Sau khi dọn, sơ đồ trả về ghế trống. Truy vấn trực tiếp cuối đợt xác nhận A1 không có vé, con trỏ giữ hoặc lượt giữ còn hạn. Lần thử bổ sung trên ghế C5 của “Đêm nhạc dưới ánh đèn” cũng đạt 1 thành công, 99 xung đột và 0 lỗi với 100 giao dịch mở đồng thời.
+
+Các lần đo dùng một phiên Admin. Mức tải, trạng thái khởi động và việc tái sử dụng kết nối có thể ảnh hưởng đến thời gian. Xem [cách chạy thử nhiều phiên HTTP](TEST_PLAN.md) để đánh giá luồng khác.
+
+## Lịch sử CI ngày 25/12/2026
 
 Mốc mã nguồn [4cdefec](https://github.com/NguyenAn1027/EventSeat/commit/4cdefece7812ec37defb583f0a7bd7890d9bcef8) sau khi hợp nhất [PR #12](https://github.com/NguyenAn1027/EventSeat/pull/12). Các số liệu dưới đây gắn với phiên bản đó.
 
-## Chạy trên máy phát triển
+### Chạy trên máy phát triển
 
 Build Release với .NET SDK 10.0.403 hoàn tất với **0 lỗi và 0 cảnh báo**. Lần chạy xác minh trên PostgreSQL đạt **84/84 test xUnit** trong 59 giây, không có test thất bại hoặc bị bỏ qua.
 
@@ -18,7 +56,7 @@ Build Release với .NET SDK 10.0.403 hoàn tất với **0 lỗi và 0 cảnh b
 | TimeTests | 4 |
 | **Tổng** | **84** |
 
-## GitHub Actions
+### GitHub Actions
 
 [Cả hai job trong lần chạy 51723942354](https://github.com/NguyenAn1027/EventSeat/actions/runs/51723942354) đã thành công.
 
@@ -26,11 +64,3 @@ Build Release với .NET SDK 10.0.403 hoàn tất với **0 lỗi và 0 cảnh b
 |---|---|
 | Release build and PostgreSQL tests | Restore, biên dịch Release, chạy xUnit với PostgreSQL. |
 | Docker Compose and HTTP smoke | Khởi tạo dịch vụ, kiểm tra HTTP và QR, tái khởi động với cùng volume rồi đối chiếu dữ liệu. |
-
-## Kiểm tra giao diện và giới hạn kết quả
-
-Trên Chrome ở máy phát triển, trang chủ và danh mục hiển thị dữ liệu mẫu. Trang chi tiết “Đêm nhạc dưới ánh đèn” tải được sơ đồ 60 ghế. Xem [ảnh giao diện](UI_UX.md). Khi chưa đăng nhập, truy cập Check-in hoặc Stress Lab chuyển đến trang đăng nhập.
-
-Các kiểm tra trên chưa xác nhận toàn bộ luồng tương tác của PR #12. Cần kiểm tra riêng thao tác hủy giữ, đổi mật khẩu, xuất CSV, sao chép mã, check-in lặp và Stress Lab trên trang Admin. Chưa xác minh triển khai HTTPS công khai trên phiên bản này.
-
-[Lần kiểm thử trước PR #12](https://github.com/NguyenAn1027/EventSeat/blob/189f48878f5283b8875faab5d8b823459a85ba46/docs/TEST_RESULTS.md) có số liệu tranh chấp 50 phiên và kiểm tra trình duyệt trên bộ dữ liệu cũ. Để đo lại trên phiên bản hiện tại, dùng [kế hoạch kiểm thử](TEST_PLAN.md).

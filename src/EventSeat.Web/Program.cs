@@ -12,6 +12,12 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var connection = DatabaseConfiguration.GetConnectionString(builder.Configuration);
+if (builder.Environment.IsDevelopment())
+{
+    var settings = new Npgsql.NpgsqlConnectionStringBuilder(connection);
+    if (!settings.ShouldSerialize("Maximum Pool Size")) settings.MaxPoolSize = 110;
+    connection = settings.ConnectionString;
+}
 builder.Services.AddDbContextFactory<ApplicationDbContext>(
     o => o.UseNpgsql(connection, p => p.SetPostgresVersion(17, 0)), ServiceLifetime.Scoped);
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(o =>
@@ -48,6 +54,9 @@ builder.Services.AddAntiforgery(o => o.HeaderName = "RequestVerificationToken");
 builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
 builder.Services.AddScoped<AdminOrdersService>();
+builder.Services.AddScoped<StressLabService>();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<SeatNotifier>();
 builder.Services.AddScoped<HoldService>();
 builder.Services.AddScoped<ConfirmService>();
 builder.Services.AddSingleton<TicketQrService>();
@@ -89,6 +98,8 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHub<SeatHub>("/live/seats");
+app.MapHub<MonitorHub>("/live/monitor");
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));
 app.MapGet("/health/ready", async (ApplicationDbContext db, RoleManager<IdentityRole> roles, CancellationToken ct) =>
 {

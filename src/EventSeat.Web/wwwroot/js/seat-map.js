@@ -33,6 +33,18 @@
     const guid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     const emptyGuid = '00000000-0000-0000-0000-000000000000';
     let active;
+    async function subscribe(connection) {
+        const state = active;
+        if (!state) return;
+        await connection.invoke('Watch', state.id);
+        refresh(state.id);
+    }
+    function refresh(id) {
+        if (active?.id !== id) return;
+        if (active.read) active.dirty = true;
+        else sync(active);
+    }
+    const live = window.connectLive?.('/live/seats', 'seat-live', 'SeatsChanged', refresh, subscribe);
     let pendingConfirmation = confirmation ? readPendingConfirmation() : null;
     let confirming = false;
 
@@ -79,77 +91,88 @@
         }
     }
 
-    function createSeat(state, seat) {
-        const item = document.createElement('li');
-        item.className = 'seat-map-seat';
-        item.style.gridRowStart = seat.row;
-        item.style.gridColumnStart = seat.column;
-        const label = document.createElement('strong');
-        label.textContent = seat.label;
-        const position = document.createElement('span');
-        position.className = 'visually-hidden';
-        position.textContent = 'Hàng ' + seat.row + ', cột ' + seat.column;
-        const price = document.createElement('span');
-        price.textContent = currency.format(seat.price);
-        const availability = document.createElement('small');
+    const chips = document.getElementById('seat-chips');
+    const lines = document.getElementById('seat-lines');
+    const total = document.getElementById('seat-total');
+    const quantityLabel = document.getElementById('mobile-quantity');
+    const count = document.getElementById('seat-count');
+    const { layout, hideTip, refreshTip, part } = createSeatLayout((state, seat) => {
+        if (!state.selected.delete(seat.id)) state.selected.add(seat.id);
+        if (form) setText(message, '');
+        render(state);
+    });
 
-        let button;
-        if (form) {
-            button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'seat-map-choice';
-            item.classList.add('seat-map-selectable');
-            button.append(label, position, price, availability);
-            item.append(button);
-            button.addEventListener('click', () => {
-                if (button.getAttribute('aria-disabled') === 'true') return;
-                if (!state.selected.delete(seat.id)) state.selected.add(seat.id);
-                render(state);
-            });
-        } else {
-            item.append(label, position, price, availability);
+    function renderReceipt(state, selected) {
+        const key = selected.map(s => s.id).join(',');
+        if (state.receipt === key) return;
+        state.receipt = key;
+        const amount = currency.format(selected.reduce((sum, seat) => sum + seat.price, 0));
+        setText(count, selected.length + ' / 8');
+        setText(total, amount);
+        setText(quantityLabel, selected.length ? '· ' + selected.length + ' ghế' : '');
+        setText(selectionSummary, selected.length
+            ? selected.map(s => s.label).join(', ') + ' · ' + amount : 'Chưa chọn ghế');
+        chips.replaceChildren();
+        lines.replaceChildren();
+        const groups = new Map();
+        for (const seat of selected) {
+            const chip = part('button', seat.label + ' ×');
+            chip.type = 'button';
+            chip.setAttribute('aria-label', 'Bỏ chọn ghế ' + seat.label);
+            chip.addEventListener('click', () => state.elements.get(seat.id).button.click());
+            chips.append(chip);
+            groups.set(seat.price, (groups.get(seat.price) ?? 0) + 1);
         }
-
-        seats.append(item);
-        return { item, button, availability };
+        if (!selected.length) chips.textContent = 'Chọn ghế trống trên sơ đồ để xem tổng tiền.';
+        for (const [price, quantity] of groups) {
+            const line = document.createElement('div');
+            line.append(part('span', quantity + ' × ' + currency.format(price)), part('b', currency.format(quantity * price)));
+            lines.append(line);
+        }
     }
 
     function render(state) {
         const holds = state.holds.filter(hold => hold.deadline > performance.now());
         const mine = new Set(holds.flatMap(hold => hold.items.map(seat => seat.seatId)));
-        for (const seat of state.seats) {
-            if (seat.status !== 'Available' || mine.has(seat.id)) state.selected.delete(seat.id);
+        const unavailable = state.seats.filter(seat =>
+            (seat.status !== 'Available' || mine.has(seat.id)) && state.selected.delete(seat.id));
+        if (unavailable.length) {
+            setText(message, 'Ghế không còn trống: ' + unavailable.map(s => s.label).join(', ') + '. Vui lòng chọn lại.');
         }
 
         const pending = pendingRequests.get(state.id);
         for (const seat of state.seats) {
-            if (!state.elements.has(seat.id)) state.elements.set(seat.id, createSeat(state, seat));
-            const { item, button, availability } = state.elements.get(seat.id);
+            const { item, button, description } = state.elements.get(seat.id);
             const selected = state.selected.has(seat.id);
             const seatStatus = seat.status === 'Booked' ? 'Booked'
                 : mine.has(seat.id) ? 'HeldByMe' : selected ? 'Selected' : seat.status;
-            item.dataset.status = seatStatus;
-            setText(availability, statusLabels.get(seatStatus) ?? 'Chưa rõ trạng thái');
-            if (button) {
+            if (item.dataset.status !== seatStatus) {
+                item.dataset.status = seatStatus;
+                button.setAttribute('aria-label', description + ' · ' + statusLabels.get(seatStatus));
+                refreshTip(button);
+            }
+            if (form || login) {
                 const disabled = !state.ready || state.posting || confirming || Boolean(pending) || mine.has(seat.id)
                     || seat.status !== 'Available' || (!selected && state.selected.size >= 8);
                 button.setAttribute('aria-disabled', String(disabled));
                 button.setAttribute('aria-pressed', String(selected));
-            }
+            } else button.setAttribute('aria-disabled', 'true');
         }
-        if (!form) return;
-
         const selected = state.seats.filter(seat => state.selected.has(seat.id));
-        setText(selectionSummary, selected.length
-            ? selected.map(seat => seat.label).join(', ') + ' · ' + currency.format(selected.reduce((sum, seat) => sum + seat.price, 0))
-            : 'Chọn từ 1 đến 8 ghế. Giữ tối đa 5 phút.');
+        renderReceipt(state, selected);
+        if (!form) return;
         submit.disabled = state.posting || confirming || (!pending && (!state.ready || !selected.length));
-        setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : 'Giữ ghế');
+        setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : selected.length ? 'Giữ ' + selected.length + ' ghế →' : 'Giữ ghế');
         renderHolds(state, holds);
     }
 
     function renderHolds(state, holds) {
         const chosen = holds.find(hold => hold.holdId === state.holdId);
+        const step = chosen && !state.selected.size ? 1 : 0;
+        document.querySelectorAll('.booking-steps li').forEach((li, index) => {
+            if (index === step) li.setAttribute('aria-current', 'step');
+            else li.removeAttribute('aria-current');
+        });
         renderConfirmation(chosen);
         if (releaseSubmit) releaseSubmit.disabled = !chosen || state.posting || confirming;
         if (!chosen && state.holdId && state.holdsLoaded) {
@@ -210,6 +233,20 @@
             if (!map.body) throw new Error('Seat map request failed');
 
             state.seats = map.body.seats;
+            if (!state.elements.size && state.seats.length) {
+                layout(state);
+                if (form) {
+                    try {
+                        const key = 'eventseat.preview.' + state.id;
+                        const preview = sessionStorage.getItem(key);
+                        sessionStorage.removeItem(key);
+                        if (preview) {
+                            const ids = preview.split(',').slice(0, 8);
+                            state.selected = new Set(state.seats.filter(s => ids.includes(s.id)).map(s => s.id));
+                        }
+                    } catch { /* Browser storage is optional. */ }
+                }
+            }
             if (owned?.body) {
                 state.holds = owned.body.map(withDeadline);
                 state.holdsLoaded = true;
@@ -228,7 +265,13 @@
             setText(status, 'Chưa tải được sơ đồ ghế. Kiểm tra kết nối và thử lại.');
             render(state);
         } finally {
-            if (state.read === request) state.read = null;
+            if (state.read === request) {
+                state.read = null;
+                if (state.dirty) {
+                    state.dirty = false;
+                    sync(state);
+                }
+            }
         }
     }
 
@@ -244,6 +287,12 @@
             button, id: button.dataset.showtimeId, holdId, ready: false,
             seats: [], selected: new Set(), holds: [], elements: new Map(),
         };
+        hideTip();
+        for (const option of showtimeButtons) {
+            option.setAttribute('aria-pressed', String(option === button));
+            option.hidden = showtimeButtons.length === 1;
+            setText(option, option === button ? 'Đang xem' : 'Xem sơ đồ ghế');
+        }
         updateUrl(active);
         setText(showtime, button.dataset.showtimeLabel);
         setText(status, 'Đang tải sơ đồ ghế…');
@@ -256,6 +305,7 @@
         panel.hidden = false;
         if (shouldFocus) heading.focus();
         sync(active);
+        live?.subscribe();
     }
 
     async function submitHold(event) {
@@ -292,6 +342,9 @@
                 state.holdsLoaded = true;
                 state.holdId = hold.deadline > performance.now() ? hold.holdId : '';
                 updateUrl(state);
+                if (state.holdId) {
+                    requestAnimationFrame(() => currentHolds.scrollIntoView({ block: 'nearest' }));
+                }
                 setText(message, state.holdId ? 'Đã giữ ghế.' : 'Lượt giữ ghế này đã hết hạn. Bạn có thể chọn lại.');
             } else {
                 const rejected = new Set(result.seatIds);
@@ -370,6 +423,11 @@
 
     showtimeButtons.forEach(button => {
         button.addEventListener('click', () => loadMap(button));
+    });
+    login?.addEventListener('click', () => {
+        try {
+            sessionStorage.setItem('eventseat.preview.' + active.id, [...active.selected].join(','));
+        } catch { /* Login still works without storage. */ }
     });
     retry.addEventListener('click', () => sync(active));
     form?.addEventListener('submit', submitHold);

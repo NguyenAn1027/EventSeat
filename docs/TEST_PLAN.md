@@ -42,9 +42,20 @@ Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực t�
 | F09 | Dán mã hợp lệ hai lần rồi thử mã sai | Lần đầu thành công, lần sau báo đã dùng và giữ nguyên giờ vào. Mã sai không làm tăng bộ đếm. |
 | F10 | Chọn ghế trống trên database thử, chạy Stress Lab với 50 giao dịch | Một giao dịch giữ thành công, các giao dịch còn lại báo xung đột. Kiểm tra ghế được trả sau khi thử. |
 
+### Kiểm tra khi kết nối hoặc quyền thiết bị thay đổi
+
+| Luồng | Thao tác | Tiêu chí đạt |
+|---|---|---|
+| F04–F05 · SignalR | Mở cùng suất ở hai phiên, giữ rồi trả ghế và đặt lại. Ngắt WebSocket ở phiên quan sát, chờ kết nối lại và lặp lại. | Phiên quan sát cập nhật đúng ghế mà không tải lại trang. Đổi suất rồi quay lại vẫn nhận trạng thái đúng. |
+| F04 · Dự phòng | Chặn riêng `signalr.min.js`, tải lại trang và để tab hiển thị. | Sơ đồ đối chiếu trạng thái qua HTTP sau mỗi 4 giây. |
+| F09 · Camera | Dùng localhost hoặc HTTPS. Thử từ chối quyền, sau đó cấp quyền và quét vé thử hai lần. | Nhập tay được khi từ chối. Camera dừng sau khi đọc. Hai lần gửi trả `ok` rồi `already_used`. Tổng số vé đã vào cửa chỉ tăng một. |
+| F10 · Live Monitor | Chọn từng ô, mở lịch sử và xuất CSV sau bốn mức tải trong một tab mới. Chạy thêm một lượt khi chặn SignalR. | Có 185 dòng yêu cầu ngoài tiêu đề CSV. Khi mất SignalR, kết quả cuối vẫn khớp báo cáo POST. |
+
 ## 4. Hai cách kiểm tra tranh chấp
 
-**Trang Admin.** [AdminStressLabController](../src/EventSeat.Web/Controllers/AdminStressLabController.cs) tạo nhiều tác vụ dưới cùng tài khoản Admin, mỗi tác vụ dùng giao dịch riêng. Sau khi đối chiếu, controller dọn các lượt giữ mô phỏng. Đây là phép thử khóa trong cơ sở dữ liệu. Các mã kết quả trên trang do controller thống kê nội bộ.
+**Trang Admin.** Chọn sự kiện, suất và một ghế trống. Chạy lần lượt 10, 25, 50 và 100 lượt. [StressLabService](../src/EventSeat.Web/Modules/Administration/StressLabService.cs) mở kết nối trước khi tính thời gian tranh ghế. Các giao dịch dùng chung một tài khoản Admin và cùng hàm giữ ghế với luồng mua vé. Chỉ lỗi nghiệp vụ `SEAT_UNAVAILABLE` được tính là xung đột. Kiểm tra đúng một lượt giữ hợp lệ, không có lỗi và ghế trở lại trạng thái trống sau khi dọn.
+
+Compose đặt `max_connections=130`. Trong Development, pool mặc định của ứng dụng là 110 nếu chuỗi kết nối chưa đặt giới hạn. Trên PostgreSQL riêng, kiểm tra `SHOW max_connections` và số kết nối còn trống trước khi đo. Nếu thiếu kết nối, một số lượt xếp hàng. Xem số giao dịch mở đồng thời cao nhất trong báo cáo để biết mức song song thực tế. Thời gian chuẩn bị, thời gian tranh ghế và độ trễ từng giao dịch được ghi riêng.
 
 **50 phiên HTTP.** [Script Python](../tests/stress_holds_http.py) tạo 50 User độc lập và gọi API thật. Chạy Kestrel trên `127.0.0.1` với một database mới có tên dạng `eventseat_stress_demo`, `Maximum Pool Size=60` và tài khoản Admin thử. Khởi tạo như [hướng dẫn CLI](ARCHITECTURE.md) nhưng thay database và cổng tương ứng. Trong terminal chạy script, đặt hai biến Admin ở mục 2, thêm `psql` vào PATH và cấu hình xác thực PostgreSQL cho database đó.
 

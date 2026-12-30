@@ -1,0 +1,22 @@
+@model bool
+<div class="auditorium">
+    <div class="map-top">
+        <h3>Sơ đồ ghế</h3>
+        <ul id="seat-prices" aria-label="Giá vé theo khu vực"></ul>
+    </div>
+    <p class="seat-map-stage">Sân khấu</p>
+    <div class="seat-map-scroll" role="region" aria-label="Ghế theo hàng và cột" tabindex="0">
+        <ul id="seat-map-seats" class="seat-map-grid" role="list"></ul>
+    </div>
+    <div id="seat-tip" role="tooltip" hidden></div>
+    <ul class="seat-map-legend" aria-label="Chú thích trạng thái ghế">
+        <li class="seat-legend-item"><span class="seat-legend-swatch swatch-available" aria-hidden="true"></span>Trống</li>
+        <li class="seat-legend-item"><span class="seat-legend-swatch swatch-selected" aria-hidden="true"></span>Đang chọn</li>
+        @if (Model)
+        {
+            <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held-me" aria-hidden="true"></span>Tôi đang giữ</li>
+        }
+        <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held" aria-hidden="true"></span>@(Model ? "Người khác giữ" : "Đang giữ")</li>
+        <li class="seat-legend-item"><span class="seat-legend-swatch swatch-booked" aria-hidden="true"></span>Đã đặt</li>
+    </ul>
+</div>

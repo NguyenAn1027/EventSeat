@@ -17,18 +17,25 @@ public sealed record CheckInResult(
     string? SeatLabel = null,
     DateTime? CheckedInAt = null);
 
-public sealed record AdminCheckInPage(string Code, CheckInResult? Result, int TotalCheckedIn, int TotalTickets);
+public sealed record GateEntry(string EventTitle, string Seat, DateTime Time);
+public sealed record AdminCheckInPage(CheckInResult? Result, int TotalCheckedIn, int TotalTickets, List<GateEntry> Recent);
 
 [Authorize(Policy = AccountRoles.AdminPolicy), Route("admin/checkin")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminCheckInController(ApplicationDbContext db, TicketQrService qr) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index(CancellationToken ct)
+    public async Task<IActionResult> Index(CancellationToken ct) => await Readout(null, ct);
+
+    private async Task<IActionResult> Readout(CheckInResult? result, CancellationToken ct)
     {
         var totalTickets = await db.Tickets.AsNoTracking().CountAsync(ct);
         var totalCheckedIn = await db.Tickets.AsNoTracking().CountAsync(t => t.CheckedInAt != null, ct);
-        return View(new AdminCheckInPage("", null, totalCheckedIn, totalTickets));
+        var recent = await db.Tickets.AsNoTracking().Where(t => t.CheckedInAt != null)
+            .OrderByDescending(t => t.CheckedInAt).ThenBy(t => t.Id).Take(5)
+            .Select(t => new GateEntry(t.Order.Hold.Showtime.Event.Title, t.ShowtimeSeat.Label, t.CheckedInAt!.Value))
+            .ToListAsync(ct);
+        return View("Index", new AdminCheckInPage(result, totalCheckedIn, totalTickets, recent));
     }
 
     [HttpPost]
@@ -79,8 +86,6 @@ public sealed class AdminCheckInController(ApplicationDbContext db, TicketQrServ
             }
         }
 
-        var totalTickets = await db.Tickets.AsNoTracking().CountAsync(ct);
-        var totalCheckedIn = await db.Tickets.AsNoTracking().CountAsync(t => t.CheckedInAt != null, ct);
-        return View(new AdminCheckInPage(raw, result, totalCheckedIn, totalTickets));
+        return await Readout(result, ct);
     }
 }

@@ -9,86 +9,109 @@
     var canHoldSeats = User.IsInRole(AccountRoles.User);
 }
 
-<a class="back-link" asp-action="Index">← Tất cả sự kiện</a>
-<div class="detail-grid">
-    <section>
-        <p class="eyebrow mt-4">@Model.Category</p>
-        <h1>@Model.Title</h1>
+<div class="booking-head">
+    <div class="booking-path">
+        <a class="back-link" asp-action="Index">← Tất cả sự kiện</a>
+        @if (Model.Showtimes.Count > 0)
+        {
+            <ol class="booking-steps" aria-label="Các bước đặt vé">
+                <li aria-current="step">Chọn ghế</li>
+                <li>Xác nhận</li>
+                <li>Nhận vé</li>
+            </ol>
+        }
+    </div>
+    <h1>@Model.Title</h1>
+    <details>
+        <summary>@Model.Category · Thông tin sự kiện</summary>
         <p class="detail-description">@Model.Description</p>
-    </section>
-    <section class="showtimes" aria-label="Suất diễn">
-        <h2>Lịch diễn &amp; giá vé</h2>
-        @if (Model.Showtimes.Count == 0)
-        {
-            <p class="muted mb-0">Hiện không có suất còn mở bán.</p>
-        }
-        @foreach (var show in Model.Showtimes.OrderBy(s => s.StartsAt))
-        {
-            var showtimeLabel = $"{VietnamTime.Format(show.StartsAt)} (UTC+7) · {show.Venue.Name}";
-            <article class="showtime">
-                <h3>@VietnamTime.Format(show.StartsAt) <small>(UTC+7)</small></h3>
-                <p>@show.Venue.Name<br />@show.Venue.Address</p>
-                <p><strong>@(show.Seats.Count > 0 ? "Từ " + show.Seats.Min(s => s.Price).ToString("N0", currency) + " ₫" : "Chưa có giá vé")</strong></p>
-                <p class="muted">@show.Seats.Count ghế trong sơ đồ</p>
-                <button type="button" class="btn btn-outline-dark" aria-controls="seat-map"
-                        aria-label="Xem sơ đồ ghế suất @showtimeLabel"
-                        data-seat-map-url="@Url.Action("Get", "ShowtimeSeats", new { id = show.Id })"
-                        data-showtime-id="@show.Id"
-                        data-showtime-label="@showtimeLabel" hidden>Xem sơ đồ ghế</button>
-            </article>
-        }
-    </section>
+    </details>
+    @if (Model.Showtimes.Count == 0)
+    {
+        <p>Hiện không có suất còn mở bán.</p>
+    }
+    else
+    {
+        <div class="booking-times" aria-label="Suất diễn">
+            @foreach (var show in Model.Showtimes.OrderBy(s => s.StartsAt))
+            {
+                var showtimeLabel = $"{VietnamTime.Format(show.StartsAt)} (UTC+7) · {show.Venue.Name}";
+                <article class="booking-time">
+                    <div>
+                        <strong>@VietnamTime.Format(show.StartsAt) (UTC+7)</strong>
+                        <span>@show.Venue.Name · @show.Venue.Address</span>
+                        <span>@(show.Seats.Count > 0 ? "Từ " + show.Seats.Min(s => s.Price).ToString("N0", currency) + " ₫" : "Chưa có giá vé")</span>
+                    </div>
+                    <button type="button" class="btn btn-outline-dark" aria-controls="seat-map"
+                            aria-label="Xem sơ đồ ghế suất @showtimeLabel"
+                            data-seat-map-url="@Url.Action("Get", "ShowtimeSeats", new { id = show.Id })"
+                            data-showtime-id="@show.Id"
+                            data-showtime-label="@showtimeLabel" hidden>Xem sơ đồ ghế</button>
+                </article>
+            }
+        </div>
+    }
 </div>
 
 @if (Model.Showtimes.Count > 0 || canHoldSeats)
 {
     <section id="seat-map" class="seat-map-panel" aria-labelledby="seat-map-heading" hidden>
-        <h2 id="seat-map-heading" tabindex="-1">Sơ đồ ghế</h2>
-        <p id="seat-map-showtime" class="muted"></p>
-        <p id="seat-map-status" class="seat-map-status" role="status"></p>
+        <h2 id="seat-map-heading" class="visually-hidden" tabindex="-1">Sơ đồ ghế</h2>
+        <p id="seat-map-showtime" class="visually-hidden"></p>
+        <div class="seat-sync"><p id="seat-map-status" class="seat-map-status" role="status"></p>
+            <span id="seat-live" class="live-state">Cập nhật định kỳ</span>
+        </div>
         <button id="seat-map-retry" type="button" class="btn btn-outline-dark" hidden>Thử lại</button>
         <div id="seat-map-content" hidden>
-            <ul class="seat-map-legend" aria-label="Chú thích trạng thái ghế">
-                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-available" aria-hidden="true"></span>Trống</li>
-                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-selected" aria-hidden="true"></span>Đang chọn</li>
-                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held-me" aria-hidden="true"></span>Tôi đang giữ</li>
-                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-held" aria-hidden="true"></span>Người khác giữ</li>
-                <li class="seat-legend-item"><span class="seat-legend-swatch swatch-booked" aria-hidden="true"></span>Đã đặt</li>
-            </ul>
-            <p class="seat-map-stage">Sân khấu</p>
-            <div class="seat-map-scroll" role="region" aria-label="Ghế theo hàng và cột" tabindex="0">
-                <ul id="seat-map-seats" class="seat-map-grid" role="list"></ul>
-            </div>
-            @if (canHoldSeats)
-            {
-                <form id="seat-hold-form" class="seat-map-booking"
-                      action="@Url.Action("Create", "Holds")" method="post"
-                      data-current-url="@Url.Action("Current", "Holds")">
-                    @Html.AntiForgeryToken()
-                    <p id="seat-selection-summary">Chọn từ 1 đến 8 ghế. Giữ tối đa 5 phút.</p>
-                    <button id="seat-hold-submit" class="btn btn-lime" type="submit" disabled>Giữ ghế</button>
-                    <p id="seat-hold-message" class="seat-hold-message" role="status"></p>
-                </form>
-                <section id="current-holds" class="seat-map-booking" aria-labelledby="current-holds-heading" hidden>
-                    <h3 id="current-holds-heading">Ghế bạn đang giữ</h3>
-                    <label for="current-hold-choice" class="form-label">Lượt giữ ghế</label>
-                    <select id="current-hold-choice" class="form-select"></select>
-                    <p id="current-hold-summary"></p>
-                    <p id="current-hold-timer" class="seat-hold-timer" role="timer"></p>
-                    <p class="muted">Thanh toán giả lập</p>
-                    <div class="d-flex gap-2 flex-wrap">
-                        <button id="seat-confirm-submit" type="button" class="btn btn-lime" disabled>Xác nhận đặt vé</button>
-                        <button id="seat-release-submit" type="button" class="btn btn-outline-danger"
-                                data-release-url="@Url.Action("Release", "Holds", new { id = Guid.Empty })" disabled>Hủy giữ ghế</button>
+            <partial name="_SeatLayout" model="true" />
+            <aside class="booking-side" aria-label="Thông tin đặt vé">
+                <div class="seat-receipt">
+                    <h3>Ghế đã chọn <span id="seat-count"></span></h3>
+                    <div id="seat-chips"></div>
+                    <div id="seat-lines"></div>
+                    <div class="seat-checkout">
+                        <div class="seat-total">
+                            <span>Tổng tiền <span id="mobile-quantity"></span></span>
+                            <strong id="seat-total"></strong>
+                        </div>
+                        @if (canHoldSeats)
+                        {
+                            <form id="seat-hold-form" action="@Url.Action("Create", "Holds")" method="post"
+                                  data-current-url="@Url.Action("Current", "Holds")">
+                                @Html.AntiForgeryToken()
+                                <button id="seat-hold-submit" class="btn btn-lime" type="submit" disabled>Giữ ghế</button>
+                            </form>
+                        }
+                        else if (User.Identity?.IsAuthenticated != true)
+                        {
+                            <a id="seat-map-login" class="btn btn-lime" asp-controller="Account" asp-action="Login">Đăng nhập để giữ ghế</a>
+                        }
+                        else
+                        {
+                            <span>Dùng tài khoản khách hàng để giữ ghế.</span>
+                        }
                     </div>
-                </section>
-            }
-            else if (User.Identity?.IsAuthenticated != true)
-            {
-                <a id="seat-map-login" class="btn btn-outline-dark mt-3" asp-controller="Account" asp-action="Login">
-                    Đăng nhập để giữ ghế
-                </a>
-            }
+                    <p id="seat-selection-summary" class="visually-hidden" aria-live="polite"></p>
+                    <p class="seat-limit">Chọn tối đa 8 ghế · Giữ chỗ tối đa 5 phút</p>
+                    <p id="seat-hold-message" class="seat-hold-message" role="status"></p>
+                </div>
+                @if (canHoldSeats)
+                {
+                    <section id="current-holds" class="seat-map-booking" aria-labelledby="current-holds-heading" hidden>
+                        <h3 id="current-holds-heading">Ghế bạn đang giữ</h3>
+                        <label for="current-hold-choice" class="form-label">Lượt giữ ghế</label>
+                        <select id="current-hold-choice" class="form-select"></select>
+                        <p id="current-hold-summary"></p>
+                        <p id="current-hold-timer" class="seat-hold-timer" role="timer"></p>
+                        <p class="muted">Thanh toán giả lập</p>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button id="seat-confirm-submit" type="button" class="btn btn-lime" disabled>Xác nhận đặt vé</button>
+                            <button id="seat-release-submit" type="button" class="btn btn-outline-danger"
+                                    data-release-url="@Url.Action("Release", "Holds", new { id = Guid.Empty })" disabled>Hủy giữ ghế</button>
+                        </div>
+                    </section>
+                }
+            </aside>
         </div>
         @if (canHoldSeats)
         {
@@ -107,6 +130,8 @@
 @section Scripts {
     @if (Model.Showtimes.Count > 0 || canHoldSeats)
     {
+        <script src="~/js/seat-layout.js" asp-append-version="true" defer></script>
+        <partial name="_Realtime" />
         <script src="~/js/seat-map.js" asp-append-version="true" defer></script>
     }
 }

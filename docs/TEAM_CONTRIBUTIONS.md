@@ -12,6 +12,10 @@ Bảng dưới đây tổng hợp các thay đổi đã hợp nhất vào [nhán
 | Kiểm thử | Kiểm thử PostgreSQL, tranh chấp qua HTTP và kiểm tra trình duyệt | [#11](https://github.com/NguyenAn1027/EventSeat/pull/11) |
 | Giao diện và vận hành | Bộ lọc, hồ sơ, hủy giữ, xuất CSV, check-in và Stress Lab trên web | [#12](https://github.com/NguyenAn1027/EventSeat/pull/12) |
 
+## Các thay đổi sau mốc 4cdefec
+
+Sơ đồ phân vùng theo giá, đồng bộ SignalR, Live Monitor và quét QR bằng camera được bổ sung sau các PR trong bảng. Xem [luồng giao diện](UI_UX.md) và [kết quả kiểm thử](TEST_RESULTS.md) để đối chiếu phạm vi hiện tại.
+
 ## Phạm vi ghi nhận
 
 Các PR trên được hợp nhất từ các nhánh thuộc `NguyenAn1027`. Tài liệu và bộ khung ban đầu có sử dụng hỗ trợ trong quá trình chuẩn bị. Lịch sử Git xác nhận các thay đổi đã đưa vào kho mã. Việc thiết kế, kiểm thử thủ công và phối hợp ngoài Git chưa có đủ dữ liệu để phân bổ theo từng thành viên hoặc tính tỷ lệ đóng góp.

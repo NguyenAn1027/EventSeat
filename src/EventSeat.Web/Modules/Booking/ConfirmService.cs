@@ -69,7 +69,7 @@ public sealed class ConfirmService(IDbContextFactory<ApplicationDbContext> conte
         db.Orders.Add(order);
         await db.SaveChangesAsync(ct);
         return new OrderConfirmation(new OrderReceipt(order.Id, order.Total, order.ConfirmedAt, order.Tickets.Count),
-            Created: true);
+            Created: true, ShowtimeId: showtime.Id);
     }
 
     private static IQueryable<SeatHold> OwnedHold(ApplicationDbContext db, string userId, Guid holdId) =>
