@@ -122,7 +122,7 @@ Các trạng thái check-in là kết quả nghiệp vụ trên trang HTML. Hai 
 | `won`, `conflicts`, `errors` | Số lượt giữ thành công, số xung đột do ghế không khả dụng và số lỗi khác. |
 | `active`, `cleaned`, `passed` | Số lượt giữ thử hợp lệ trước khi dọn, kết quả dọn và kết luận kiểm thử. Đạt khi chỉ có một lượt thắng và còn hiệu lực, mọi lượt khác đều xung đột, không có lỗi và đã dọn xong. |
 | `setupMs`, `wallMs` | Thời gian chuẩn bị kết nối và thời gian chạy nhóm yêu cầu, tính bằng mili giây. |
-| `minMs`, `avgMs`, `p95Ms`, `maxMs` | Thống kê thời gian xử lý từng yêu cầu. |
+| `minMs`, `avgMs`, `maxMs` | Thống kê thời gian xử lý từng yêu cầu. |
 | `attempts`, `errorCode` | Kết quả theo số thứ tự từ 1 và mã lỗi đầu tiên nếu có. |
 
 ## SignalR

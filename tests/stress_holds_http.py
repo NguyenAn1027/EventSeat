@@ -126,7 +126,7 @@ def summarize(attempts, duration):
         "http_5xx": sum(500 <= a.status < 600 for a in attempts if a.status is not None),
         "duration_ms": round(duration * 1000, 2),
         "latency_ms": {name: round(latency[math.ceil(p * len(latency)) - 1], 2)
-                       for name, p in (("p50", 0.50), ("p95", 0.95), ("max", 1))},
+                       for name, p in (("p50", 0.50), ("max", 1))},
     }
 
 

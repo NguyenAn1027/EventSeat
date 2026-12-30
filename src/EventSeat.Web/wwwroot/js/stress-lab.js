@@ -102,7 +102,7 @@
             + (names[after] ?? 'chưa xác minh') + (r.cleaned ? ' · Đã dọn dữ liệu thử' : ' · Chưa dọn xong');
         const chart = byId('lab-latency');
         chart.replaceChildren();
-        for (const [name, value] of [['Thấp nhất', r.minMs], ['Trung bình', r.avgMs], ['P95', r.p95Ms], ['Cao nhất', r.maxMs]]) {
+        for (const [name, value] of [['Thấp nhất', r.minMs], ['Trung bình', r.avgMs], ['Cao nhất', r.maxMs]]) {
             const row = part('div', name);
             const track = part('span', '');
             const bar = part('i', '');

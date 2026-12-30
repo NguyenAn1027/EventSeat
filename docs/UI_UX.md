@@ -51,6 +51,6 @@ Màn hình hiển thị tối đa 5 vé vào cửa gần nhất trên toàn hệ
 
 ![Lưới 100 yêu cầu và bảng so sánh bốn mức tải](images/stress-lab.png)
 
-Ô xanh sáng là giao dịch thắng, xanh đậm là xung đột, đỏ là lỗi. P95 là mốc thời gian mà ít nhất 95% yêu cầu đã xử lý xong tính từ lúc từng yêu cầu bắt đầu. Lịch sử lưu trong `sessionStorage` của tab khi trình duyệt cho phép. Tải CSV trước khi đóng tab nếu cần giữ kết quả.
+Ô xanh sáng là giao dịch thắng, xanh đậm là xung đột, đỏ là lỗi. Lịch sử lưu trong `sessionStorage` của tab khi trình duyệt cho phép. Tải CSV trước khi đóng tab nếu cần giữ kết quả.
 
 [Kế hoạch kiểm thử](TEST_PLAN.md) mô tả cách thử với nhiều phiên độc lập.

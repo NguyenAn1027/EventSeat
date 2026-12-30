@@ -12,15 +12,15 @@
         body.replaceChildren();
         for (const r of runs) {
             const row = body.insertRow();
-            for (const v of [r.time, r.seat, r.total, r.won, r.conflicts, r.errors, r.p95Ms, r.wallMs,
+            for (const v of [r.time, r.seat, r.total, r.won, r.conflicts, r.errors, r.wallMs,
                 r.passed ? 'Đạt' : 'Không đạt']) row.insertCell().textContent = v;
         }
     }
     history();
     get('export').onclick = () => {
-        const rows = ['run,time,showtime,seat,total,request,status,ms,p95_ms,wall_ms,passed'];
+        const rows = ['run,time,showtime,seat,total,request,status,ms,wall_ms,passed'];
         for (const r of runs) for (const a of r.attempts) {
-            const values = [r.id, r.time, r.show, r.seat, r.total, a.number, a.status, a.ms, r.p95Ms, r.wallMs, r.passed];
+            const values = [r.id, r.time, r.show, r.seat, r.total, a.number, a.status, a.ms, r.wallMs, r.passed];
             rows.push(values.map(v => '"' + String(v).replace(/"/g, '""').replace(/^[=+@\s-]/, "'$&") + '"').join(','));
         }
         const link = document.createElement('a');

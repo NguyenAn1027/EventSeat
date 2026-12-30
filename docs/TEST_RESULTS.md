@@ -2,7 +2,7 @@
 
 ## Live Monitor, đồng bộ ghế và check-in
 
-Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 52 giây, đạt 86/86 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
+Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 54 giây, đạt 86/86 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
 
 Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome với dữ liệu thử. Mỗi yêu cầu phát một thông báo khi bắt đầu và một thông báo khi kết thúc.
 
@@ -25,12 +25,12 @@ Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome
 
 Các số liệu sau đo trên trang Admin tại ghế A1 của sự kiện “Công nghệ và những ý tưởng mới”, PostgreSQL 17 với 130 kết nối tối đa. Mỗi dòng là một lần chạy, theo thứ tự tăng dần. Thời gian chuẩn bị kết nối tách khỏi thời gian tranh ghế.
 
-| Lượt | Đỉnh giao dịch đồng thời | Giữ được | Xung đột | Lỗi | Chuẩn bị (ms) | Tranh ghế (ms) | P95 (ms) |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 10 | 10 | 1 | 9 | 0 | 392,5 | 1.390,6 | 1.385 |
-| 25 | 25 | 1 | 24 | 0 | 426,4 | 498 | 472,4 |
-| 50 | 50 | 1 | 49 | 0 | 668,2 | 760,1 | 718,1 |
-| 100 | 100 | 1 | 99 | 0 | 1.314,6 | 1.431,5 | 1.319,1 |
+| Lượt | Đỉnh giao dịch đồng thời | Giữ được | Xung đột | Lỗi | Chuẩn bị (ms) | Tranh ghế (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 10 | 1 | 9 | 0 | 392,5 | 1.390,6 |
+| 25 | 25 | 1 | 24 | 0 | 426,4 | 498 |
+| 50 | 50 | 1 | 49 | 0 | 668,2 | 760,1 |
+| 100 | 100 | 1 | 99 | 0 | 1.314,6 | 1.431,5 |
 
 Cả bốn lần đều ghi nhận đúng một lượt giữ hợp lệ trước khi dọn. Sau khi dọn, sơ đồ trả về ghế trống. Truy vấn trực tiếp cuối đợt xác nhận A1 không có vé, con trỏ giữ hoặc lượt giữ còn hạn. Lần thử bổ sung trên ghế C5 của “Đêm nhạc dưới ánh đèn” cũng đạt 1 thành công, 99 xung đột và 0 lỗi với 100 giao dịch mở đồng thời.
 

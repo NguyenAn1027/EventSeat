@@ -82,7 +82,7 @@ Dữ liệu mẫu dùng lịch cố định vào tháng 1/2027. Nếu đã đón
 
 ![Live Monitor với 100 yêu cầu tranh ghế A1 và lịch sử bốn lượt chạy](docs/images/stress-lab.png)
 
-Trong lượt 100 yêu cầu ở trên, một giao dịch giữ được A1, 99 giao dịch gặp xung đột dự kiến và không có lỗi. Chọn một ô để xem độ trễ của yêu cầu đó. Mở lịch sử để so sánh P95 và tải CSV. Sau mỗi lượt, ứng dụng dọn dữ liệu giữ thử và tải lại sơ đồ.
+Trong lượt 100 yêu cầu ở trên, một giao dịch giữ được A1, 99 giao dịch gặp xung đột dự kiến và không có lỗi. Chọn một ô để xem độ trễ của yêu cầu đó. Mở lịch sử để so sánh thời gian tranh ghế giữa các lượt chạy và tải CSV. Sau mỗi lượt, ứng dụng dọn dữ liệu giữ thử và tải lại sơ đồ.
 
 Stress Lab chạy nhiều giao dịch từ một phiên Admin. Xem [kế hoạch kiểm thử](docs/TEST_PLAN.md) để thử với nhiều phiên HTTP độc lập và [cơ chế khóa ghế](docs/adr/002-seat-concurrency.md) để hiểu cách ngăn bán trùng.
 

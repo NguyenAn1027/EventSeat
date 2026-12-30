@@ -13,8 +13,7 @@ namespace EventSeat.Web.Modules.Administration;
 public sealed record AttemptUpdate(int Number, string Status, double Ms);
 
 public sealed record StressReport(int Total, int Workers, int Peak, int Won, int Conflicts, int Errors,
-    int Active, bool Cleaned, double SetupMs, double WallMs, double MinMs, double AvgMs, double P95Ms,
-    double MaxMs, string? ErrorCode, AttemptUpdate[] Attempts)
+    int Active, bool Cleaned, double SetupMs, double WallMs, double MinMs, double AvgMs, double MaxMs, string? ErrorCode, AttemptUpdate[] Attempts)
 {
     public bool Passed => Won == 1 && Conflicts == Total - 1 && Errors == 0 && Active == 1 && Cleaned;
 }
@@ -175,11 +174,10 @@ public sealed class StressLabService(
         var cleaned = !await audit.SeatHolds.AnyAsync(h => testIds.Contains(h.Id), ct)
             && !await audit.ShowtimeSeats.AnyAsync(s => s.Id == seatId && s.ActiveHoldId.HasValue
                 && testIds.Contains(s.ActiveHoldId.Value), ct);
-        Array.Sort(times);
         static double Ms(double value) => Math.Round(value, 1);
         return new(count, workers, peak, won, conflicts, count - won - conflicts, active, cleaned,
             Ms(setup.Elapsed.TotalMilliseconds), Ms(wall.Elapsed.TotalMilliseconds),
-            Ms(times[0]), Ms(times.Average()), Ms(times[(int)Math.Ceiling(count * .95) - 1]), Ms(times[^1]), error, attempts);
+            Ms(times.Min()), Ms(times.Average()), Ms(times.Max()), error, attempts);
     }
 
     private static async Task CleanupAsync(ApplicationDbContext db, Guid seatId, Guid[] ids)
