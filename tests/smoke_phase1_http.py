@@ -1,7 +1,7 @@
-"""Smoke test for catalog, holds, checkout, tickets and Admin reports on a local demo app.
+"""Smoke test for catalog, booking, check-in, Live Monitor and Admin reports.
 
 Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
-Admin. The test creates demo users and archives its own event at the end.
+Admin. The test checks in its own ticket when QR is available and archives its event.
 """
 import argparse
 import base64
@@ -18,7 +18,7 @@ import uuid
 from html.parser import HTMLParser
 from pathlib import Path
 
-from smoke_support import client, smoke_origin
+from smoke_support import BookingPage, client, smoke_origin
 
 
 ADMIN = "/admin/events"
@@ -160,6 +160,27 @@ def check_tickets(base, guest, user, admin, other, order_path, require_qr):
     return path, png
 
 
+def check_admin_tools(base, guest, user, admin, ticket_path, png):
+    gate = "/admin/checkin"
+    lab = "/admin/stress-lab"
+    for path in (gate, lab):
+        request(guest, base, path, 302)
+        request(user, base, path, 403)
+
+    monitor, _ = request(admin, base, lab, 200)
+    for element in ("lab-run", "monitor-live", "monitor-grid", "monitor-export"):
+        require(f'id="{element}"' in monitor, f"Stress Lab is missing #{element}")
+    page, _ = request(admin, base, gate, 200)
+    for element in ("gate-video", "scan-start", "gate-form", "qr-code"):
+        require(f'id="{element}"' in page, f"check-in is missing #{element}")
+
+    if png is not None:
+        code, _ = request(user, base, ticket_path + "/qr-payload", 200)
+        for expected in ("ok", "already_used"):
+            page, _ = post(admin, base, gate, 200, page, code=code)
+            require(f'data-status="{expected}"' in page, f"check-in did not report {expected}")
+
+
 def check_admin_reports(base, guest, user, admin, event_id, show_id, order_path, receipt):
     confirmed_at = datetime.datetime.fromisoformat(receipt["confirmedAt"].replace("Z", "+00:00"))
     day = confirmed_at.astimezone(datetime.timezone(datetime.timedelta(hours=7))).date().isoformat()
@@ -296,7 +317,9 @@ def main():
             "public details did not show Vietnam time, venue and price")
     checks.append("Published event is visible in catalog, Fetch partial and public detail")
 
-    require(f'data-seat-map-url="{seat_map_path}"' in public, "public detail is missing the seat map button")
+    booking = BookingPage(public)
+    booking.validate(show_id)
+    require("seat-map-login" in booking.ids, "guest has no sign-in link to hold seats")
     body, _ = request(guest, base, seat_map_path, 200)
     seat_map = json.loads(body)
     seats = seat_map["seats"]
@@ -309,6 +332,9 @@ def main():
     current = f"/api/holds/current?showtimeId={show_id}"
     request(guest, base, current, 401)
     signed_in_detail, _ = request(user, base, public_path, 200)
+    customer = BookingPage(signed_in_detail)
+    customer.validate(show_id)
+    require({"seat-hold-form", "seat-hold-submit"} <= customer.ids, "customer hold controls missing")
     token = HiddenInputs(signed_in_detail).fields[TOKEN]
     headers = {"RequestVerificationToken": token, "Idempotency-Key": str(uuid.uuid4())}
     payload = {"showtimeId": show_id, "seatIds": [seats[0]["id"]]}
@@ -334,6 +360,10 @@ def main():
     checks.append("Checkout is atomic and replayable, and order details are restricted to Owner or Admin")
     ticket_path, png = check_tickets(base, guest, user, admin, other, order_path,
                                     args.require_qr or args.record_persistence)
+    check_admin_tools(base, guest, user, admin, ticket_path, png)
+    checks.append("Check-in and Live Monitor require Admin and render their controls")
+    if png is not None:
+        checks.append("The issued QR is accepted once and rejected on the second check-in")
     remaining_hold = json.loads(request(user, base, "/api/holds", 201,
                                         json_body={"showtimeId": show_id, "seatIds": [seats[1]["id"]]},
                                         headers=new_key)[0])

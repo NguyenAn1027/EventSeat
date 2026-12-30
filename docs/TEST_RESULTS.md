@@ -17,9 +17,19 @@ Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome
 - Hai phiên độc lập thấy các thay đổi giữ, trả và đặt ghế. Sau khi chủ động đóng WebSocket, phiên quan sát kết nối lại và nhận được thông báo kể cả khi tắt polling. Phiên chặn SignalR vẫn nhận thay đổi qua polling.
 - Camera mô phỏng phát hình QR do EventSeat cấp. Lần đầu trả về `ok`, lần hai trả về `already_used` và số vé đã vào cửa giữ nguyên. Đã kiểm tra tắt camera, từ chối cấp quyền và nhập mã sai. Chưa thử camera vật lý.
 
-## Phạm vi xác minh
+## Kiểm tra trước khi đẩy bản sửa HTTP smoke
 
-Đã chạy lại xUnit cho phiên bản có SignalR. Các số liệu trên Chrome đo trên máy phát triển, không dùng để dự báo tải thực tế. Docker Compose và GitHub Actions của phiên bản này cần được xác nhận theo [workflow CI](../.github/workflows/ci.yml).
+Đã tái hiện lỗi trên bản cũ khi script tìm lớp CSS `showtime`. Bản sửa kiểm tra liên kết giữa nút chọn suất và API ghế. Kết quả dưới đây đo trên máy phát triển với Docker Compose, PostgreSQL 17 và Python 3.12.10. Cổng HTTP của Compose được đổi sang 5083 để tách khỏi ứng dụng demo.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Release | 0 lỗi, 0 cảnh báo. Đạt 86/86 kiểm thử xUnit. |
+| HTTP cơ bản | Đạt 5/5 nhóm kiểm tra. Chạy lại thành công sau khi đóng bán suất mẫu trong database thử. |
+| HTTP nghiệp vụ | Đạt 13/13 nhóm kiểm tra, gồm tạo suất mới, đặt vé, phân quyền Live Monitor và từ chối check-in lặp. |
+| Tạo lại container | Sau `docker compose down` và `up --detach --no-build`, đối chiếu SQL khớp tài khoản, đơn, vé và thời điểm check-in. Mã kiểm tra ảnh QR vẫn khớp. |
+| 50 phiên HTTP độc lập | 1 phản hồi 201, 49 phản hồi 409, 0 lỗi 5xx. Đối soát SQL đạt. Xác nhận lần đầu trả 201 và gửi lại trả 200. |
+
+Các số liệu local không dự báo tải thực tế. Xem [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) để kiểm tra trạng thái của từng commit trên GitHub.
 
 ## Đợt đo trước khi thêm Live Monitor
 

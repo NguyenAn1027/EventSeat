@@ -8,7 +8,7 @@ import urllib.request
 import uuid
 from html.parser import HTMLParser
 
-from smoke_support import client as new_client, smoke_origin
+from smoke_support import BookingPage, client as new_client, smoke_origin
 
 
 class AntiforgeryToken(HTMLParser):
@@ -75,12 +75,9 @@ def main():
     checks.append("Home, stylesheet, liveness, readiness, catalog, search partial and empty state")
 
     published = request(client, base, "/Events/Details/20000000-0000-0000-0000-000000000001")
-    # The demo showtime has a fixed sales cutoff. Phase 1 smoke publishes a fresh showtime.
-    require('aria-label="Suất diễn"' in published and
-            ('class="showtime"' in published or 'Hiện không có suất còn mở bán.' in published),
-            "Published detail is missing the showtime section or its closed-sales state")
+    BookingPage(published).validate()
     request(client, base, "/Events/Details/20000000-0000-0000-0000-000000000003", expected_status=404)
-    checks.append("Published detail renders the schedule section and Draft returns HTTP 404")
+    checks.append("Published detail has seat controls or closed sales, and Draft returns HTTP 404")
 
     email = f"phase0-{uuid.uuid4().hex}@example.invalid"
     password = f"Demo!1{uuid.uuid4().hex}"

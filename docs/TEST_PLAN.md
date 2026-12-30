@@ -23,6 +23,10 @@ python tests/smoke_http.py http://127.0.0.1:8080
 python tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr
 ```
 
+[Smoke cơ bản](../tests/smoke_http.py) kiểm tra trang chi tiết theo hai trạng thái của lịch cố định. Nếu còn mở bán, mỗi nút chọn suất phải trỏ tới đúng API ghế của suất đó. Nếu đã đóng bán, trang phải hiện thông báo hết suất. [Smoke nghiệp vụ](../tests/smoke_phase1_http.py) luôn tạo một suất tương lai nên chỉ chấp nhận sơ đồ đang mở. Cả hai dùng [BookingPage](../tests/smoke_support.py) để đọc HTML mà không phụ thuộc tên lớp CSS.
+
+Smoke nghiệp vụ còn kiểm tra quyền truy cập và các thành phần chính của Live Monitor và Check-in. Khi có QR, script dùng vé vừa tạo để gửi mã hai lần và kiểm tra lần thứ hai bị từ chối. Kiểm tra camera và cập nhật trực tiếp trên trình duyệt được mô tả ở mục 3.
+
 [Workflow CI](../.github/workflows/ci.yml) còn lưu định danh đơn, vé và thông tin kiểm tra QR, dừng Compose rồi khởi động lại với cùng volume và khóa để đối chiếu dữ liệu.
 
 ## 3. Các trường hợp cần kiểm tra trên giao diện

@@ -1,12 +1,59 @@
-"""HTTP origin and cookie handling shared by the EventSeat smoke runners."""
+"""HTTP origin, cookie handling and booking markup shared by the smoke runners."""
 
 import http.cookiejar
 import os
 import urllib.parse
 import urllib.request
+import uuid
+from html.parser import HTMLParser
 
 
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+class BookingPage(HTMLParser):
+    """Check the hooks used by seat-map.js independently of layout and CSS."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.ids = set()
+        self.schedule = False
+        self.closed = False
+        self.shows = []
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id"):
+            self.ids.add(attrs["id"])
+        if attrs.get("aria-label") == "Suất diễn":
+            self.schedule = True
+        if tag == "button" and attrs.get("aria-controls") == "seat-map":
+            self.shows.append((attrs.get("data-showtime-id"), attrs.get("data-seat-map-url")))
+
+    def handle_data(self, data):
+        if data.strip() == "Hiện không có suất còn mở bán.":
+            self.closed = True
+
+    def validate(self, expected_show=None):
+        # Only the fixed demo event may have passed its sales cutoff.
+        if self.closed and expected_show is None and not self.shows and not self.schedule:
+            return
+        if self.closed or not self.schedule or not self.shows:
+            raise SystemExit("HTTP smoke failed: expected an open schedule with seat map controls")
+        missing = {"seat-map", "seat-map-seats", "seat-live"} - self.ids
+        if missing:
+            raise SystemExit(f"HTTP smoke failed: missing seat map elements: {sorted(missing)}")
+        for show_id, url in self.shows:
+            try:
+                show = uuid.UUID(show_id or "")
+            except ValueError:
+                raise SystemExit("HTTP smoke failed: invalid data-showtime-id") from None
+            if url != f"/api/showtimes/{show}/seats":
+                raise SystemExit(f"HTTP smoke failed: incorrect seat map URL for {show}")
+        if expected_show is not None and expected_show not in {key for key, _ in self.shows}:
+            raise SystemExit("HTTP smoke failed: the newly published showtime is missing")
 
 
 def origin_parts(url):
