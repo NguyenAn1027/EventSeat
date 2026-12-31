@@ -1,3 +1,4 @@
+using EventSeat.Web.Modules.Catalog;
 using EventSeat.Web.Data;
 using EventSeat.Web.Modules.Booking;
 using Microsoft.EntityFrameworkCore;
@@ -39,13 +40,40 @@ public sealed class AdminOrdersService(ApplicationDbContext db)
                 o.Tickets.Count, o.Total))
             .ToListAsync(ct);
 
-    public async Task<AdminOrderTotals> TotalsAsync(AdminOrderFilter filter, AdminOrderDateRange dates, CancellationToken ct)
+    public async Task<AdminDashboardPage> DashboardAsync(AdminOrderFilters filters, AdminOrderDateRange dates, CancellationToken ct)
     {
-        // One statement reads orders and their ticket counts from the same PostgreSQL snapshot.
-        // The aggregate receives one row per order, so each total contributes once.
-        return await FilteredOrders(filter, dates).GroupBy(_ => 1)
-            .Select(g => new AdminOrderTotals(g.LongCount(), g.Sum(o => o.Tickets.LongCount()), g.Sum(o => o.Total)))
-            .SingleOrDefaultAsync(ct) ?? new(0, 0, 0);
+        // Keep inventory and financial aggregates on the same snapshot during concurrent sales.
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        var filter = filters.Query;
+        var sales = await FilteredOrders(filter, dates)
+            .GroupBy(o => new { o.Hold.Showtime.EventId, Day = o.ConfirmedAt.AddHours(7).Date })
+            .Select(g => new {
+                g.Key.EventId, g.Key.Day, Orders = g.LongCount(), Revenue = g.Sum(o => o.Total),
+                Sold = g.Sum(o => o.Tickets.LongCount()),
+                Scanned = g.Sum(o => o.Tickets.LongCount(t => t.CheckedInAt != null))
+            }).ToListAsync(ct);
+
+        var shows = db.Showtimes.AsNoTracking().Where(s => s.Event.Status != PublicationStatus.Draft);
+        if (filter.EventId is { } eventId) shows = shows.Where(s => s.EventId == eventId);
+        if (filter.ShowtimeId is { } showId) shows = shows.Where(s => s.Id == showId);
+        var inventory = await shows.Select(s => new {
+            s.EventId, s.Event.Title, Capacity = s.Seats.Count,
+            Held = s.Seats.Count(x => x.ActiveHold != null && x.ActiveHold.ExpiresAt > ApplicationDbContext.StatementTimestamp()),
+            Sold = db.Tickets.Count(t => t.ShowtimeSeat.ShowtimeId == s.Id),
+            Scanned = db.Tickets.Count(t => t.ShowtimeSeat.ShowtimeId == s.Id && t.CheckedInAt != null)
+        }).ToListAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var totals = new AdminOrderTotals(sales.Sum(x => x.Orders), sales.Sum(x => x.Sold), sales.Sum(x => x.Revenue));
+        var revenue = sales.GroupBy(x => x.EventId).ToDictionary(g => g.Key, g => g.Sum(x => x.Revenue));
+        var events = inventory.GroupBy(x => x.EventId).Select(g => new EventMetrics(g.First().Title,
+            g.Sum(x => x.Capacity), g.Sum(x => x.Held), g.Sum(x => x.Sold), g.Sum(x => x.Scanned),
+            revenue.GetValueOrDefault(g.Key))).OrderByDescending(x => x.Revenue).ThenBy(x => x.Title).ToList();
+        var overall = new EventMetrics("Tổng", events.Sum(x => x.Capacity), events.Sum(x => x.Held),
+            events.Sum(x => x.Sold), events.Sum(x => x.Scanned), totals.Revenue);
+        var days = sales.GroupBy(x => x.Day).OrderBy(g => g.Key)
+            .Select(g => new DailySales(DateOnly.FromDateTime(g.Key), g.Sum(x => x.Revenue))).ToList();
+        return new(filters, totals, new(sales.Sum(x => x.Scanned), overall, events, days));
     }
 
     private IQueryable<Order> FilteredOrders(AdminOrderFilter filter, AdminOrderDateRange dates)

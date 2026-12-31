@@ -43,6 +43,7 @@ public sealed partial class HoldIntegrationTests
                 END
             WHERE "Id" IN ({pair.OrderId}, {single.OrderId}, {beforeDay.OrderId}, {afterDay.OrderId}, {outsideEvent.OrderId})
             """);
+        await CloseGates(show);
         using var archive = await Archive(admin, show);
         Assert.Equal(HttpStatusCode.Redirect, archive.StatusCode);
 
@@ -75,6 +76,8 @@ public sealed partial class HoldIntegrationTests
         Assert.Contains("350.000", list);
         var dashboard = await admin.Client.GetStringAsync($"/admin/dashboard?{filter}");
         AssertReportTotals(dashboard, expected.Orders, expected.Tickets, expected.Revenue);
+        Assert.Contains("14/11/26", dashboard);
+        Assert.Contains("5 chưa quét", dashboard);
         AssertReportLink(dashboard, "/admin/orders", "Xem đơn hàng", filter);
         Assert.Contains("Đơn đã xác nhận", await admin.Client.GetStringAsync($"/orders/{pair.OrderId:D}"));
 

@@ -154,7 +154,7 @@
                 refreshTip(button);
             }
             if (form || login) {
-                const disabled = !state.ready || state.posting || confirming || Boolean(pending) || mine.has(seat.id)
+                const disabled = state.paused || !state.ready || state.posting || confirming || Boolean(pending) || mine.has(seat.id)
                     || seat.status !== 'Available' || (!selected && state.selected.size >= remaining);
                 button.setAttribute('aria-disabled', String(disabled));
                 button.setAttribute('aria-pressed', String(selected));
@@ -164,9 +164,10 @@
         renderReceipt(state, selected);
         if (selected.length > remaining)
             setText(message, 'Hãy bỏ bớt ' + (selected.length - remaining) + ' ghế để không vượt giới hạn 8 ghế mỗi suất.');
+        if (login) login.hidden = Boolean(state.paused);
         if (!form) return;
-        submit.disabled = state.posting || confirming || (!pending && (!state.ready || !selected.length || selected.length > remaining));
-        setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : selected.length ? 'Giữ ' + selected.length + ' ghế →' : 'Giữ ghế');
+        submit.disabled = (state.paused && !pending) || state.posting || confirming || (!pending && (!state.ready || !selected.length || selected.length > remaining));
+        setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : state.paused ? 'Tạm ngừng bán' : selected.length ? 'Giữ ' + selected.length + ' ghế →' : 'Giữ ghế');
         renderHolds(state, holds);
     }
 
@@ -236,6 +237,7 @@
             }
             if (!map.body) throw new Error('Seat map request failed');
 
+            state.paused = map.body.salesPaused;
             state.seats = map.body.seats;
             if (!state.elements.size && state.seats.length) {
                 layout(state);
@@ -260,7 +262,7 @@
             retry.hidden = state.ready;
             setText(status, !state.seats.length ? 'Suất diễn này chưa có ghế trong sơ đồ.'
                 : !state.ready ? 'Chưa đồng bộ được lượt giữ ghế. Thử tải lại.'
-                : state.seats.length + ' ghế trong sơ đồ');
+                : state.paused ? 'Tạm ngừng bán · Bạn vẫn có thể xác nhận lượt giữ còn hạn.' : state.seats.length + ' ghế trong sơ đồ');
             render(state);
         } catch {
             if (!stillCurrent()) return;

@@ -73,6 +73,14 @@ public sealed class AdminEventsController(ApplicationDbContext db, AdminCatalogS
     public Task<IActionResult> Publish(Guid id, CancellationToken ct) =>
         Change(id, () => service.ChangeStatusAsync(id, false, ct), "Đã công bố sự kiện.", ct);
 
+    [HttpPost("{id:guid}/pause")]
+    public Task<IActionResult> Pause(Guid id, CancellationToken ct) =>
+        Change(id, () => service.SetSalesAsync(id, true, ct), "Đã tạm ngừng bán. Lượt giữ còn hạn vẫn được xác nhận.", ct);
+
+    [HttpPost("{id:guid}/resume")]
+    public Task<IActionResult> Resume(Guid id, CancellationToken ct) =>
+        Change(id, () => service.SetSalesAsync(id, false, ct), "Đã mở bán lại.", ct);
+
     [HttpPost("{id:guid}/archive")]
     public Task<IActionResult> Archive(Guid id, CancellationToken ct) =>
         Change(id, () => service.ChangeStatusAsync(id, true, ct), "Đã lưu trữ sự kiện.", ct);
@@ -102,6 +110,8 @@ public sealed class AdminEventsController(ApplicationDbContext db, AdminCatalogS
     {
         var item = await db.Events.AsNoTracking().Include(e => e.Showtimes).ThenInclude(s => s.Venue)
             .Include(e => e.Showtimes).ThenInclude(s => s.Seats).SingleOrDefaultAsync(e => e.Id == id, ct);
-        return item is null ? NotFound() : View("Details", item);
+        if (item is null) return NotFound();
+        ViewData["Impact"] = await service.ImpactAsync(id, ct);
+        return View("Details", item);
     }
 }

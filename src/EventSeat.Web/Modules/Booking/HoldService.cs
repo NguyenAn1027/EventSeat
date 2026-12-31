@@ -29,6 +29,8 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         if (parentId is null) throw ShowtimeNotFound();
 
         var item = await BookingTransaction.LockEventAsync(db, parentId.Value, ct);
+        if (item?.Status == PublicationStatus.SalesPaused)
+            throw new HoldRuleException(409, "SALES_PAUSED", "Sự kiện đang tạm ngừng bán vé.");
         if (item?.Status != PublicationStatus.Published) throw ShowtimeNotFound();
 
         var showtime = await BookingTransaction.LockShowtimeAsync(db, parentId.Value, showtimeId, ct)
@@ -118,7 +120,7 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         return await Views(db.SeatHolds.AsNoTracking()
             .Where(h => h.UserId == userId && h.ShowtimeId == showtimeId
                 && h.ExpiresAt > ApplicationDbContext.StatementTimestamp()
-                && h.Showtime.Event.Status == PublicationStatus.Published
+                && (h.Showtime.Event.Status == PublicationStatus.Published || h.Showtime.Event.Status == PublicationStatus.SalesPaused)
                 && h.Showtime.SalesCloseAt > ApplicationDbContext.StatementTimestamp()
                 && !db.Orders.Any(order => order.HoldId == h.Id))
             .OrderBy(h => h.CreatedAt).ThenBy(h => h.Id)).ToListAsync(ct);

@@ -31,12 +31,8 @@ public sealed class AdminShowtimesController(ApplicationDbContext db, AdminCatal
         return View("Edit", new ShowtimeInput
         {
             Id = Guid.NewGuid(), EventId = eventId,
-            SeatsJson = """
-                [
-                  { "label": "A1", "row": 1, "column": 1, "price": 250000 },
-                  { "label": "A2", "row": 1, "column": 2, "price": 250000 }
-                ]
-                """
+            SeatsJson = JsonSerializer.Serialize(Enumerable.Range(0, 60).Select(i =>
+                new SeatInput($"{(char)('A' + i / 10)}{i % 10 + 1}", i / 10 + 1, i % 10 + 1, 250000)), FormJson)
         });
     }
 

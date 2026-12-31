@@ -60,7 +60,11 @@ else
                 <div class="event-card-body">
                     <div class="card-badges">
                         <span class="category-tag">@item.Category</span>
-                        @if (item.StartsAt.HasValue)
+                        @if (item.Paused)
+                        {
+                            <span class="status-pill status-salespaused">Tạm ngừng bán</span>
+                        }
+                        else if (item.StartsAt.HasValue)
                         {
                             <span class="status-pill status-published">Đang mở bán</span>
                         }

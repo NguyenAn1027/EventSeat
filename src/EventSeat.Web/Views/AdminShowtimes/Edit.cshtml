@@ -77,6 +77,13 @@
         </div>
         <p id="builder-note" class="muted"></p>
         <div class="builder-tools" id="builder-shape">
+            <label>Mẫu sơ đồ<select class="form-select" id="builder-preset">
+                <option value="4x6">Mini · 4 × 6</option>
+                <option value="6x10" selected>Standard · 6 × 10</option>
+                <option value="8x12">Premium · 8 × 12</option>
+                <option value="12x15">Large · 12 × 15</option>
+                <option value="">Tùy chỉnh</option>
+            </select></label>
             <label>Số hàng<input class="form-control" type="number" id="builder-rows" min="1" max="300" value="6" /></label>
             <label>Ghế mỗi hàng<input class="form-control" type="number" id="builder-cols" min="1" max="300" value="10" /></label>
             <button type="button" id="builder-generate" class="btn btn-dark">Tạo sơ đồ mới</button>
@@ -85,6 +92,8 @@
             <label>Từ hàng<select class="form-select" id="builder-from"></select></label>
             <label>Đến hàng<select class="form-select" id="builder-to"></select></label>
             <button type="button" id="builder-range" class="btn btn-outline-dark">Chọn vùng</button>
+            <button type="button" id="builder-row" class="btn btn-outline-dark">Chọn 1 hàng</button>
+            <button type="button" id="builder-all" class="btn btn-outline-dark">Chọn tất cả</button>
             <button type="button" id="builder-clear" class="btn btn-outline-dark">Bỏ chọn</button>
         </div>
         <div class="builder-canvas">
@@ -99,6 +108,12 @@
             <button type="button" id="builder-hide" class="btn btn-outline-danger">Ẩn ghế</button>
             <button type="button" id="builder-restore" class="btn btn-outline-dark">Khôi phục</button>
             <button type="button" id="builder-undo" class="btn btn-outline-dark">Hoàn tác</button>
+            <button type="button" id="builder-redo" class="btn btn-outline-dark">Làm lại</button>
+        </div>
+        <p class="form-text">Chọn ghế rồi áp một giá mới để tạo vùng giá. Bấm mức giá dưới sơ đồ để dùng lại.</p>
+        <div class="builder-tools justify-content-between">
+            <strong id="builder-value"></strong>
+            <button type="button" id="builder-preview" class="btn btn-dark">Xem như khách</button>
         </div>
     </section>
     <details class="my-3" id="builder-json" open>
@@ -116,7 +131,12 @@
     <button type="submit" class="btn btn-dark">Lưu suất diễn</button>
 </form>
 
+<dialog class="review-panel" id="builder-dialog" aria-label="Xem trước">
+    <form method="dialog" class="text-end mb-2"><button class="btn btn-dark">Đóng xem trước</button></form>
+    <partial name="_SeatLayout" model="false" />
+</dialog>
 @section Scripts {
+    <script src="~/js/seat-layout.js" asp-append-version="true" defer></script>
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/seat-builder.js" asp-append-version="true" defer></script>
 }

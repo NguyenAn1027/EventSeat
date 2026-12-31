@@ -27,7 +27,7 @@ erDiagram
 | Bảng | Dữ liệu và quy tắc |
 |---|---|
 | `AspNetUsers` | Identity quản lý tài khoản. Ứng dụng yêu cầu email duy nhất. |
-| `Events` | Slug duy nhất. Trạng thái gồm `Draft`, `Published` và `Archived`. |
+| `Events` | Slug duy nhất. Trạng thái gồm `Draft`, `Published`, `SalesPaused` và `Archived`. |
 | `Venues`, `Seats` | Trong một địa điểm, mã ghế và cặp tọa độ hàng, cột phải duy nhất. |
 | `Showtimes` | Suất thuộc một sự kiện và một địa điểm. Hạn bán không được muộn hơn giờ diễn. |
 | `ShowtimeSeats` | Mỗi cặp `(ShowtimeId, SeatId)` chỉ có một dòng. Mã ghế, tọa độ và giá được lưu theo suất. |

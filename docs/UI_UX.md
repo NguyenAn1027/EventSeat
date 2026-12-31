@@ -33,10 +33,12 @@ Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nh�
 ## Thiết kế sơ đồ trong trang quản trị
 
 1. Mở sự kiện nháp, chọn **Thêm suất diễn** và nhập lịch giờ Việt Nam.
-2. Chọn địa điểm mới, nhập tên và địa chỉ. Điền số hàng, số ghế mỗi hàng và giá cơ sở rồi bấm **Tạo sơ đồ mới**. Tổng số ghế tối đa là 300.
+2. Chọn địa điểm mới, nhập tên và địa chỉ. Chọn Mini, Standard, Premium, Large hoặc tùy chỉnh hàng và cột. Điền giá cơ sở rồi bấm **Tạo sơ đồ mới**. Tổng số ghế tối đa là 300.
 3. Chọn hàng đầu và cuối, bấm **Chọn vùng**, nhập giá và bấm **Áp giá**. Có thể chọn riêng từng ghế. Màu và chú thích thể hiện các mức giá.
-4. **Ẩn ghế** loại ghế khỏi suất. Chọn lại ghế gạch ngang để khôi phục trước khi lưu. Có thể hoàn tác tối đa 20 thao tác. Khi tạo địa điểm mới, chỉ ghế còn hiển thị được tạo trong cơ sở dữ liệu.
+4. **Ẩn ghế** loại ghế khỏi suất. Chọn lại ghế gạch ngang để khôi phục trước khi lưu. Có thể hoàn tác tối đa 20 thao tác và làm lại. Bấm **Xem như khách** để xem sơ đồ sau khi bỏ ghế ẩn. Khi tạo địa điểm mới, chỉ ghế còn hiển thị được tạo trong cơ sở dữ liệu.
 5. Bấm **Lưu suất diễn**. Với địa điểm có sẵn, sơ đồ gốc cố định. Người quản trị có thể chọn một phần ghế và đặt giá khác nhau theo suất. Dữ liệu JSON nâng cao vẫn có thể nhập thủ công.
+
+Ghế đang chọn có nền xanh chanh, ghế bị ẩn có nền xám và gạch ngang. Các mức giá dùng chung bảng màu với giao diện khách. Khi có thay đổi, trang hỏi trước khi tạo lại sơ đồ hoặc rời trang.
 
 ![Thiết kế các vùng giá theo hàng](images/builder.png)
 
@@ -64,3 +66,13 @@ Màn hình hiển thị tối đa 5 vé vào cửa gần nhất của suất đa
 Ô xanh sáng là giao dịch thắng, xanh đậm là xung đột, đỏ là lỗi. Lịch sử lưu trong `sessionStorage` của tab khi trình duyệt cho phép. Tải CSV trước khi đóng tab nếu cần giữ kết quả.
 
 [Kế hoạch kiểm thử](TEST_PLAN.md) mô tả cách thử với nhiều phiên độc lập.
+
+## Kiểm tra trước khi lưu trữ
+
+Mở chi tiết sự kiện và chọn **Lưu trữ**. Nếu còn lượt giữ hoặc suất có vé chưa đóng cổng, chọn **Tạm ngừng bán** để giữ quyền lợi khách đã đặt. Tải lại số liệu bằng **Kiểm tra lại** trước khi xác nhận lưu trữ.
+
+## Đọc Dashboard
+
+![Dashboard trên dữ liệu kiểm thử](images/dashboard.png)
+
+Chọn khoảng ngày rồi đối chiếu doanh thu giả lập với danh sách đơn. Bảng theo sự kiện dùng số ghế đã bán chia cho sức chứa và số vé đã quét chia cho số vé đã phát hành. Cả hai tỷ lệ hiển thị 0% nếu mẫu số bằng 0. Ghế trống là sức chứa trừ ghế đã bán và ghế đang giữ, kể cả ở suất đã hết hạn bán.

@@ -5,6 +5,8 @@
     ViewData["Title"] = "Quản trị · " + Model.Title;
     var draft = Model.Status == PublicationStatus.Draft;
     var published = Model.Status == PublicationStatus.Published;
+    var paused = Model.Status == PublicationStatus.SalesPaused;
+    var impact = (EventSeat.Web.Modules.Administration.ArchiveImpact)ViewData["Impact"]!;
     var currency = CultureInfo.GetCultureInfo("vi-VN");
 }
 <a class="back-link" asp-action="Index">← Về danh sách quản trị</a>
@@ -60,7 +62,7 @@
         {
             <p class="muted">Để công bố, thêm ít nhất một suất chưa đóng bán và có sơ đồ ghế hợp lệ.</p>
         }
-        else if (published)
+        else if (published || paused)
         {
             <p class="muted">Bạn có thể sửa thông tin sự kiện. Lịch diễn, địa điểm, sơ đồ ghế và giá đã khóa.</p>
         }
@@ -75,16 +77,36 @@
                     <button class="btn btn-dark" type="submit">Công bố</button>
                 </form>
             }
-            @if (published)
+            @if (published || paused)
             {
+                <form asp-action="@(paused ? "Resume" : "Pause")" asp-route-id="@Model.Id" method="post">
+                    <button class="btn btn-lime">@(paused ? "Mở bán lại" : "Tạm ngừng bán")</button>
+                </form>
                 <a class="btn btn-dark" asp-controller="Events" asp-action="Details" asp-route-id="@Model.Id">Xem trang công khai</a>
             }
-            @if (draft || published)
+            @if (draft || published || paused)
             {
                 <a class="btn btn-outline-dark" asp-action="Edit" asp-route-id="@Model.Id">Sửa thông tin</a>
-                <form asp-action="Archive" asp-route-id="@Model.Id" method="post">
-                    <button class="btn btn-outline-dark" type="submit">Lưu trữ</button>
-                </form>
+                <button class="btn btn-outline-dark" type="button" id="review-archive">Lưu trữ</button>
+                <dialog class="review-panel" id="archive-impact" aria-labelledby="impact-title">
+                    <h2 id="impact-title">@(impact.Blocked ? "Chưa thể lưu trữ" : "Lưu trữ sự kiện?")</h2>
+                    <p>@Model.Title · @impact.Held ghế đang giữ</p>
+                    <p>@impact.Shows suất chưa đóng cổng có vé · @impact.Orders đơn · @impact.Tickets vé (kể cả vé đã quét)</p>
+                    @if (impact.Blocked)
+                    {
+                        <p>Chờ hết lượt giữ và qua 4 giờ sau giờ bắt đầu của từng suất có vé. <a asp-action="Details" asp-route-id="@Model.Id">Kiểm tra lại</a>. Tạm ngừng bán vẫn cho phép xác nhận lượt giữ còn hạn và check-in.</p>
+                        @if (published)
+                        {
+                            <form asp-action="Pause" asp-route-id="@Model.Id" method="post"><button class="btn btn-dark">Tạm ngừng bán</button></form>
+                        }
+                    }
+                    else
+                    {
+                        <p>Sự kiện sẽ bị ẩn và khóa vĩnh viễn. Lịch sử đơn hàng vẫn được giữ lại.</p>
+                        <form asp-action="Archive" asp-route-id="@Model.Id" method="post"><button class="btn btn-danger">Xác nhận lưu trữ</button></form>
+                    }
+                    <form method="dialog"><button class="btn btn-outline-dark mt-2">Quay lại</button></form>
+                </dialog>
             }
             @if (draft && Model.Showtimes.Count == 0)
             {
@@ -93,9 +115,12 @@
                 </form>
             }
         </div>
-        @if (draft || published)
+        @if (draft || published || paused)
         {
             <p class="form-text mb-0 mt-3">Lưu trữ sẽ ẩn sự kiện và khóa chỉnh sửa.</p>
         }
     </section>
 </div>
+@section Scripts {
+    <script src="~/js/archive.js" asp-append-version="true" defer></script>
+}

@@ -79,11 +79,21 @@ Khi tạo database mới, năm sự kiện công khai diễn lúc 19:00 giờ Vi
 
 ## Thiết kế sơ đồ và soát vé
 
-Trong [Quản lý sự kiện](http://127.0.0.1:8080/admin/events), mở một bản nháp → **Thêm suất diễn**. Tạo sơ đồ từ số hàng và cột, chọn vùng để áp giá, ẩn ghế hoặc hoàn tác. Với địa điểm có sẵn, quản trị viên chọn ghế và chỉnh giá trên sơ đồ gốc.
+Trong [Quản lý sự kiện](http://127.0.0.1:8080/admin/events), mở một bản nháp → **Thêm suất diễn**. Sơ đồ mặc định có 60 ghế. Chọn Mini (24), Standard (60), Premium (96), Large (180) hoặc tự đặt kích thước đến 300 ghế. Chọn hàng để áp giá, ẩn ghế rồi bấm **Xem như khách**. Tổng tiền nếu bán hết chỉ tính ghế mở bán. Với địa điểm có sẵn, quản trị viên chọn ghế và chỉnh giá trên sơ đồ gốc.
 
 ![Tạo 60 ghế với ba vùng giá trong trang quản trị](docs/images/builder.png)
 
 Tại cửa, Admin chọn đúng suất trước khi quét. Cổng mở từ 2 giờ trước đến 4 giờ sau giờ bắt đầu. Vé sai sự kiện, sai suất hoặc ngoài giờ không bị ghi nhận đã dùng. Tùy chọn **Thử ngoài giờ** chỉ có trong Development và vẫn ghi nhận lượt sử dụng thật. Xem [sơ đồ nghiệp vụ](docs/DIAGRAMS.md).
+
+## Điều hành bán vé
+
+Khi cần dừng nhận khách mới, vào **Quản trị sự kiện → Chi tiết → Tạm ngừng bán**. Trang sự kiện vẫn hiển thị. Khách đang giữ ghế còn hạn vẫn xác nhận được và nhân viên vẫn soát vé được. Chọn **Mở bán lại** khi còn suất trong hạn bán.
+
+**Lưu trữ** sẽ ẩn sự kiện vĩnh viễn. Hộp thoại cho biết số ghế đang giữ và số suất, đơn, vé bị ảnh hưởng. Hệ thống chặn lưu trữ đến khi hết lượt giữ và đã qua 4 giờ sau giờ bắt đầu của mọi suất có vé.
+
+[Dashboard](http://127.0.0.1:8080/admin/dashboard) có bộ lọc 7 ngày, 30 ngày và khoảng ngày tùy chọn theo giờ Việt Nam. Doanh thu và số vé trong kỳ tính theo ngày xác nhận đơn. Tỷ lệ lấp đầy và check-in dùng toàn bộ dữ liệu của các suất được chọn.
+
+![Dashboard quản trị với số liệu thử nghiệm](docs/images/dashboard.png)
 
 ## Stress Lab
 
@@ -97,11 +107,12 @@ Stress Lab chạy nhiều giao dịch từ một phiên Admin. Xem [kế hoạch
 
 ## Kiểm thử và tài liệu
 
-Bản Release trên máy phát triển đạt **90/90 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
+Bản Release trên máy phát triển đạt **93/93 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
 
 | Nội dung | Tài liệu |
 |---|---|
 | Phạm vi và cách sử dụng | [Yêu cầu](docs/REQUIREMENTS.md) · [Luồng giao diện](docs/UI_UX.md) |
 | Thiết kế | [Kiến trúc và chạy .NET local](docs/ARCHITECTURE.md) · [Mô hình dữ liệu](docs/ERD.md) · [HTTP API và SignalR](docs/API.md) |
+| Phân tích nghiệp vụ | [18 ca sử dụng và 5 đặc tả](docs/USE_CASES.md) · [Vòng đời sự kiện](docs/diagrams/event-lifecycle.svg) |
 | Quyết định kỹ thuật | [Nền tảng](docs/adr/001-stack-and-architecture.md) · [Giữ ghế](docs/adr/002-seat-concurrency.md) · [QR và check-in](docs/adr/003-ticketing-qr.md) |
 | Quá trình thực hiện | [Các hạng mục và pull request](docs/TEAM_CONTRIBUTIONS.md) |

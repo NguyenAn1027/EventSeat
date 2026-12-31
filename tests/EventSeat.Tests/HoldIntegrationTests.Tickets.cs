@@ -74,6 +74,7 @@ public sealed partial class HoldIntegrationTests
         Assert.Equal(HttpStatusCode.Redirect, guestDetail.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, missingDetail.StatusCode);
 
+        await CloseGates(show);
         using var archived = await Archive(admin, show);
         Assert.Equal(HttpStatusCode.Redirect, archived.StatusCode);
         Assert.Equal(tickets, TicketLinks(await owner.Client.GetStringAsync("/my-tickets")));
@@ -163,8 +164,12 @@ public sealed partial class HoldIntegrationTests
         Assert.Equal("closed", await Scan(show.Id));
         Assert.Null((await db.Tickets.AsNoTracking().SingleAsync(t => t.OrderId == order.OrderId)).CheckedInAt);
         await target.ExecuteUpdateAsync(s => s.SetProperty(x => x.StartsAt, now));
+        using var pause = await Sales(admin, show, "pause");
+        Assert.Equal(HttpStatusCode.Redirect, pause.StatusCode);
         var results = await Task.WhenAll(Scan(show.Id), Scan(show.Id));
         Assert.Equal(new[] { "already_used", "ok" }, results.Order());
+        using var blocked = await Archive(admin, show);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.StatusCode);
         var otherPage = await admin.Client.GetStringAsync($"/admin/checkin?showtimeId={sameEvent}");
         Assert.DoesNotContain("class=\\\"gate-entry\\\"", otherPage);
     }

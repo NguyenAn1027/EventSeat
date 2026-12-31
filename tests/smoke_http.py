@@ -65,8 +65,14 @@ def main():
                 f"{path} did not report {status}")
     require('class="hero' in request(client, base, "/"), "home hero is missing")
     require(".hero" in request(client, base, "/css/site.css"), "published stylesheet is missing")
-    listing = request(client, base, "/Events")
-    require(listing.count('class="event-card"') == 5, "expected five Published demo events")
+    # A previous sales smoke run leaves published events with valid tickets.
+    missing = {f"20000000-0000-0000-0000-{n:012d}" for n in (1, 2, 4, 5, 6)}
+    for page in range(1, 10001):
+        listing = request(client, base, "/Events" if page == 1 else f"/Events?page={page}")
+        missing = {event_id for event_id in missing if event_id not in listing}
+        if not missing or "Trang tiếp" not in listing:
+            break
+    require(not missing, f"missing public demo events: {sorted(missing)}")
     query = urllib.parse.urlencode({"q": "Công nghệ"})
     filtered = request(client, base, "/Events/Search?" + query)
     require(filtered.count('class="event-card"') == 1, "search did not return the expected demo event")

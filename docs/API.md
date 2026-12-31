@@ -7,26 +7,27 @@
 | GET / | Công khai | Trang chủ Razor |
 | GET /Events?q=&category=&page=1 | Công khai | HTML, tối đa 12 sự kiện đã công bố mỗi trang |
 | GET /Events/Search | Công khai | Cùng bộ lọc, trả HTML của vùng kết quả cho Fetch |
-| GET /Events/Details/{id} | Công khai | Chi tiết Published. Draft, Archived và mã không tồn tại trả 404 |
+| GET /Events/Details/{id} | Công khai | Chi tiết Published hoặc SalesPaused. Draft, Archived và mã không tồn tại trả 404 |
 | GET /health/live | Công khai | Kiểm tra tiến trình web, độc lập với kết nối database |
 | GET /health/ready | Công khai | 200 khi đã áp dụng đủ migration, đọc được bảng Events và có các role User/Admin. 503 nếu một điều kiện chưa đạt |
 | GET, POST /Identity/Account/Register và /Identity/Account/Login | Công khai | Biểu mẫu tiếng Việt. Đăng ký gán `User`. POST yêu cầu CSRF. Chỉ chuyển hướng nội bộ |
 | POST /Identity/Account/Logout | Phiên web | Yêu cầu CSRF, xóa cookie đăng nhập |
 | GET /admin/events, /admin/events/{id}, /admin/events/create, /admin/events/{id}/edit | Admin | Danh sách, chi tiết quản trị và biểu mẫu sự kiện |
-| POST /admin/events/create, /admin/events/{id}/edit | Admin | Tạo Draft hoặc sửa thông tin sự kiện Draft/Published |
+| POST /admin/events/create, /admin/events/{id}/edit | Admin | Tạo Draft hoặc sửa thông tin sự kiện Draft/Published/SalesPaused |
+| POST /admin/events/{id}/pause, /admin/events/{id}/resume | Admin | Tạm ngừng khi đang bán, mở lại khi còn suất chưa đóng bán. Sai trạng thái trả 409. |
 | POST /admin/events/{id}/publish, /admin/events/{id}/archive, /admin/events/{id}/delete | Admin | Công bố, lưu trữ hoặc xóa nháp chưa có suất |
 | GET /admin/events/{eventId}/showtimes/create, /admin/events/{eventId}/showtimes/{id}/edit | Admin | Chỉ mở biểu mẫu suất cho sự kiện Draft. Suất phải thuộc sự kiện |
 | POST /admin/events/{eventId}/showtimes/save | Admin | Lưu suất, sơ đồ và giá trong một giao dịch, chỉ khi sự kiện Draft |
 
-Cả `/Events` và `/Events/Search` nhận `q` tối đa 100 ký tự, `category` tối đa 60 ký tự và `page` từ 1 đến 10.000. Dữ liệu sai trả 400. Bộ lọc thể loại lấy từ các sự kiện Published. Tìm theo tên chuẩn hóa Unicode NFC và không phân biệt hoa thường cho tiếng Việt trên PostgreSQL 17 UTF-8, kể cả với locale `C`.
+Cả `/Events` và `/Events/Search` nhận `q` tối đa 100 ký tự, `category` tối đa 60 ký tự và `page` từ 1 đến 10.000. Dữ liệu sai trả 400. Bộ lọc thể loại lấy từ các sự kiện Published hoặc SalesPaused. Tìm theo tên chuẩn hóa Unicode NFC và không phân biệt hoa thường cho tiếng Việt trên PostgreSQL 17 UTF-8, kể cả với locale `C`.
 
 Các bộ lọc bổ sung gồm `date` (ngày diễn theo giờ Việt Nam), `minPrice` và `maxPrice` (mỗi giá trị từ 0 đến 100.000.000 VND). Bộ lọc kiểm tra từng điều kiện trên các suất còn bán của cùng sự kiện. Hai ngưỡng giá có thể khớp hai ghế khác nhau. `sort` nhận `soonest`, `price_asc` hoặc `price_desc`, mặc định xếp theo tên. Ví dụ `GET /Events/Search?sort=soonest&minPrice=50000` trả một đoạn HTML để thay vùng kết quả.
 
-Trang chi tiết, ngày trên thẻ và giá thấp nhất chỉ dùng các suất có `SalesCloseAt` sau thời điểm UTC của máy chủ. Sự kiện Published vẫn xuất hiện trong kết quả khi hết suất mở bán, với trạng thái tương ứng.
+Trang chi tiết, ngày trên thẻ và giá thấp nhất chỉ dùng các suất có `SalesCloseAt` sau thời điểm UTC của máy chủ. Sự kiện Published hoặc SalesPaused vẫn xuất hiện trong kết quả khi hết suất mở bán, với trạng thái tương ứng.
 
 Người dùng đã đăng nhập xem hồ sơ tại `GET /Identity/Account/Profile` và đổi mật khẩu bằng `POST /Identity/Account/Profile/Password`. Biểu mẫu gửi `currentPassword`, `newPassword` và `confirmPassword`.
 
-Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại). Tài khoản chỉ có vai trò `User` nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất. Mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published cho sửa tên, slug, thể loại, mô tả. Khóa giờ, địa điểm, ghế và giá. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
+Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại). Tài khoản chỉ có vai trò `User` nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất. Mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published và SalesPaused cho sửa tên, slug, thể loại, mô tả. Khóa giờ, địa điểm, ghế và giá. Lưu trữ trả 409 nếu còn ghế đang giữ hoặc có vé thuộc suất chưa qua mốc bắt đầu + 4 giờ. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
 
 Admin lấy hình học ghế bằng `GET /admin/events/{eventId}/showtimes/venue-seats?venueId=...`. Mỗi phần tử gồm `label`, `row` và `column`. Trình tạo ghế gửi `SeatsJson` khi lưu. Máy chủ kiểm tra lại tọa độ, mã, giá, giới hạn 300 ghế và trạng thái nháp.
 
@@ -34,7 +35,7 @@ Admin lấy hình học ghế bằng `GET /admin/events/{eventId}/showtimes/venu
 
 | Phương thức và đường dẫn | Quyền | Kết quả |
 |---|---|---|
-| GET /api/showtimes/{id}/seats | Công khai | 200 với `serverNow` UTC và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
+| GET /api/showtimes/{id}/seats | Công khai | 200 với `serverNow` UTC, `salesPaused` (boolean) và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
 | GET /api/holds/current?showtimeId=... | User | 200 với mảng các hold còn hiệu lực, chưa có Order, của tài khoản tại suất đó. Mảng rỗng khi không có hold, suất đã đóng bán hoặc sự kiện đã lưu trữ. |
 | POST /api/holds | User + CSRF | JSON `{showtimeId,seatIds}` và header `Idempotency-Key` dạng UUID. 201 với `holdId`, `items[seatId,label,price]`, `total`, `expiresAt` và `serverNow`. |
 
@@ -51,10 +52,12 @@ Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng
 | 403 | `USER_ROLE_REQUIRED` |
 | 404 | `SHOWTIME_NOT_FOUND` |
 | 429 | `HOLD_RATE_LIMIT` khi vượt 30 yêu cầu tạo lượt giữ mỗi phút trên một tài khoản trong một tiến trình. Xem `Retry-After`. |
-| 409 | `HOLD_LIMIT_EXCEEDED` nếu tổng đang giữ của tài khoản cho suất vượt 8, `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+| 409 | `HOLD_LIMIT_EXCEEDED` nếu tổng đang giữ của tài khoản cho suất vượt 8, `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `SALES_PAUSED` khi tạo lượt mới, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
 | 503 | `DATABASE_UNAVAILABLE`. Gửi lại với cùng idempotency key. |
 
 Mỗi phần tử từ `current` có cùng cấu trúc với phản hồi POST. Trang chi tiết đọc lại `current` để khôi phục `holdId` hợp lệ trong URL. Khi URL thiếu ID hoặc hold không còn hiệu lực, người dùng chọn trong danh sách hold còn hạn của tài khoản. Đọc lại trạng thái và đổi tab giữ nguyên expiry.
+
+Khi SalesPaused, khách vẫn đọc được sơ đồ và User vẫn xem, hủy hoặc xác nhận lượt giữ còn hạn. Việc tạm ngừng không gia hạn lượt giữ.
 
 ### Hủy giữ ghế
 
@@ -101,7 +104,7 @@ Danh sách và dashboard nhận bộ lọc tùy chọn `eventId` và `showtimeId
 
 Bộ lọc sai định dạng, khoảng ngày đảo ngược hoặc số trang ngoài phạm vi trả `400`. Khách được chuyển đến đăng nhập, tài khoản thiếu role Admin nhận `403`. Hai trang dùng `Cache-Control: no-store`. Dashboard trả ba số 0 khi bộ lọc không khớp đơn nào.
 
-Dashboard lấy ba chỉ số trong cùng một câu lệnh PostgreSQL. Mỗi đơn đóng góp một lần vào số đơn và tổng tiền. Số vé được tính từ các vé thuộc những đơn đã lọc.
+Dashboard đọc các nhóm số liệu trong một giao dịch Repeatable Read. Mỗi đơn chỉ đóng góp một lần vào doanh thu. Biểu đồ nhóm theo ngày xác nhận UTC+7 có đơn. Số vé đã quét trong kỳ tính trên vé của các đơn đó. Bộ lọc sự kiện và suất áp dụng cả cho sức chứa, vé đã bán và đã quét, bao gồm lịch sử lưu trữ và loại nháp. Bộ lọc ngày không làm thay đổi mẫu số lấp đầy hoặc check-in.
 
 ## Xuất đơn, kiểm soát vé và thử tranh chấp
 
@@ -110,8 +113,8 @@ Các đường dẫn sau yêu cầu Admin. Các biểu mẫu POST dùng token ch
 | Phương thức và đường dẫn | Đầu vào | Kết quả |
 |---|---|---|
 | `GET /admin/orders/export` | Bộ lọc sự kiện, suất và ngày như danh sách đơn | Tệp CSV UTF-8, tối đa 5.000 đơn, tên `eventseat-orders-YYYYMMDD.csv` |
-| `GET /admin/checkin` | `showtimeId` tùy chọn | Chọn suất đã công bố, hiển thị bộ đếm và 5 lượt gần nhất của suất đó |
-| `POST /admin/checkin` | `showtimeId`, `code`, `demo` tùy chọn | HTML có `data-status` theo [kết quả quét](adr/003-ticketing-qr.md). Thiếu suất trả 400, suất không công bố trả 404, bật demo ngoài Development trả 403. |
+| `GET /admin/checkin` | `showtimeId` tùy chọn | Chọn suất của sự kiện Published hoặc SalesPaused, hiển thị bộ đếm và 5 lượt gần nhất của suất đó |
+| `POST /admin/checkin` | `showtimeId`, `code`, `demo` tùy chọn | HTML có `data-status` theo [kết quả quét](adr/003-ticketing-qr.md). Thiếu suất trả 400, suất của Draft hoặc Archived trả 404, bật demo ngoài Development trả 403. |
 | `GET /admin/stress-lab` | Không có | Danh sách sự kiện và suất mở bán. Sơ đồ được tải theo suất từ API ghế. |
 | `POST /admin/stress-lab` | Biểu mẫu có token, `seatId`, `runId` (GUID tùy chọn cho Live Monitor), `requestCount` thuộc 10, 25, 50, 100 (mặc định 50) | JSON gồm `label` và `report`. Trả 400 khi tham số sai, 409 nếu ghế không khả dụng hoặc có lượt thử khác đang chạy, 503 nếu không thể hoàn tất. |
 

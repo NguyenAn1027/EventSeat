@@ -93,3 +93,9 @@ Tiến trình đầu áp dụng migration và tạo dữ liệu mẫu rồi tho�
 - `/health/live` phản ánh tiến trình web đang trả lời.
 - `/health/ready` trả 200 khi không còn migration chờ áp dụng, có hai vai trò và truy vấn được bảng sự kiện. Nếu nhận 503, kiểm tra kết nối, log khởi tạo và tình trạng migration.
 - Trên Docker, volume `postgres_data` giữ dữ liệu qua lần dừng. Chạy lại khởi tạo sẽ bỏ qua sự kiện mẫu đã có cùng ID. Lịch cũ trong volume có thể khác lịch của bản cài mới. Các suất công khai mới được xếp sau ngày khởi tạo tại Việt Nam 7, 14, 21, 30 và 45 ngày.
+
+## Vòng đời và thống kê
+
+[AdminCatalogService](../src/EventSeat.Web/Modules/Administration/AdminCatalogService.cs) xử lý [chuyển trạng thái](diagrams/event-lifecycle.svg). Hộp thoại hiển thị số liệu lúc tải trang. Khi nhận POST, máy chủ kiểm tra lại dưới khóa để xử lý thay đổi từ phiên khác. [Quy tắc khóa](adr/002-seat-concurrency.md) áp dụng cho cả luồng giữ và xác nhận. Trình duyệt nhận cờ salesPaused trong lần đọc lại sơ đồ.
+
+[AdminOrdersService](../src/EventSeat.Web/Modules/Administration/AdminOrdersService.cs) tổng hợp theo sự kiện và ngày xác nhận, đọc sức chứa từng suất trong cùng giao dịch Repeatable Read. Chỉ tính ghế đang giữ khi thời hạn chưa qua theo đồng hồ PostgreSQL. Dashboard dùng GET và Razor. JavaScript dùng Fetch để thay vùng báo cáo, lưu URL bộ lọc và xử lý nút quay lại của trình duyệt.

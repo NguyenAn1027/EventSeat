@@ -358,10 +358,15 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         }
         await tx.CommitAsync();
         using var archive = await archiving;
-        Assert.Equal(HttpStatusCode.Redirect, archive.StatusCode);
+        Assert.Equal(archiveFirst ? HttpStatusCode.Redirect : HttpStatusCode.Conflict, archive.StatusCode);
         using var hold = await holding;
         if (archiveFirst) await Problem(hold, HttpStatusCode.NotFound, "SHOWTIME_NOT_FOUND");
-        else await ReadHold(hold);
+        else
+        {
+            await ReadHold(hold);
+            Assert.Single(await Current(a, sample));
+            return;
+        }
         Assert.Empty(await Current(a, sample));
         using var after = await Post(a, sample, Guid.NewGuid(), sample.Seats[1]);
         await Problem(after, HttpStatusCode.NotFound, "SHOWTIME_NOT_FOUND");
@@ -475,6 +480,14 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         if (session.Token.Length > 0) request.Headers.Add("RequestVerificationToken", session.Token);
         request.Headers.Add("Idempotency-Key", key.ToString("D"));
         return await session.Client.SendAsync(request);
+    }
+
+    private async Task CloseGates(Sample show)
+    {
+        await using var db = fixture.CreateContext();
+        var past = DateTime.UtcNow.AddHours(-6);
+        await db.Showtimes.Where(s => s.EventId == show.EventId).ExecuteUpdateAsync(q =>
+            q.SetProperty(s => s.SalesCloseAt, past).SetProperty(s => s.StartsAt, past.AddHours(1)));
     }
 
     private static Task<HttpResponseMessage> Archive(Session admin, Sample show) =>

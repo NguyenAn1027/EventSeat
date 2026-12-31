@@ -18,7 +18,7 @@ Cả hai cách nhập dùng chung quy trình xác thực. Việc đọc được
 
 ## Ghi nhận lần sử dụng đầu tiên
 
-[AdminCheckInController](../../src/EventSeat.Web/Controllers/AdminCheckInController.cs) kiểm tra chữ ký trước khi chạy một lệnh cập nhật có điều kiện qua EF Core. Lệnh chỉ ghi thời điểm PostgreSQL khi vé chưa dùng, ghế thuộc suất đã chọn, sự kiện còn công bố và giờ hiện tại thuộc khoảng từ 2 giờ trước đến trước 4 giờ sau giờ diễn. Phiên bản Development cho phép Admin bật `demo=true` để bỏ qua riêng điều kiện thời gian. Lượt quét thành công vẫn sử dụng vé.
+[AdminCheckInController](../../src/EventSeat.Web/Controllers/AdminCheckInController.cs) kiểm tra chữ ký trước khi chạy một lệnh cập nhật có điều kiện qua EF Core. Lệnh chỉ ghi thời điểm PostgreSQL khi vé chưa dùng, ghế thuộc suất đã chọn, sự kiện ở trạng thái Published hoặc SalesPaused và giờ hiện tại thuộc khoảng từ 2 giờ trước đến trước 4 giờ sau giờ diễn. Phiên bản Development cho phép Admin bật `demo=true` để bỏ qua riêng điều kiện thời gian. Lượt quét thành công vẫn sử dụng vé.
 
 | Điều kiện | Kết quả |
 |---|---|

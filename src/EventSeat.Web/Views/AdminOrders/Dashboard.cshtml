@@ -5,6 +5,7 @@
     var numbers = CultureInfo.GetCultureInfo("vi-VN");
 }
 
+<div id="dashboard">
 <header class="page-heading admin-heading">
     <h1 class="mb-0">Dashboard</h1>
     <a class="btn btn-outline-dark" asp-action="Index" asp-all-route-data="Model.Filters.Query.RouteValues()">Xem đơn hàng</a>
@@ -12,9 +13,22 @@
 
 <partial name="_Filters" model="Model.Filters" />
 
-@if (Model.Totals is { } totals)
+<div class="d-flex gap-2 mb-3">
+    @foreach (var days in new[] { 7, 30 })
+    {
+        var now = DateTime.UtcNow.AddHours(7);
+        var query = Model.Filters.Query.RouteValues();
+        query["from"] = now.AddDays(1 - days).ToString("yyyy-MM-dd");
+        query["to"] = now.ToString("yyyy-MM-dd");
+        <a class="btn btn-outline-dark btn-sm" asp-action="Dashboard" asp-all-route-data="query">@days ngày qua</a>
+    }
+</div>
+@if (Model.Totals is { } totals && Model.Analytics is { } data)
 {
-    <section class="row row-cols-1 row-cols-md-3 g-3" aria-label="Tổng hợp đơn đã xác nhận">
+    var metrics = data.Overall;
+    var peak = Math.Max(1m, data.Days.Select(d => d.Revenue).DefaultIfEmpty().Max());
+    <h2 class="h4">Đơn xác nhận trong kỳ</h2>
+    <section class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3" aria-label="Tổng hợp đơn đã xác nhận">
         <div class="col">
             <dl class="card card-body h-100 mb-0">
                 <dt>Đơn đã xác nhận</dt>
@@ -33,5 +47,57 @@
                 <dd id="report-revenue" class="fs-2 fw-semibold text-break mb-0">@totals.Revenue.ToString("N0", numbers) ₫</dd>
             </dl>
         </div>
+        <div class="col">
+            <dl class="card card-body h-100 mb-0">
+                <dt>Vé trong kỳ đã check-in</dt>
+                <dd id="report-checked" class="fs-2 fw-semibold mb-0">@data.Scanned.ToString("N0", numbers)</dd>
+            </dl>
+        </div>
     </section>
+    <div class="report-grid">
+        <section class="report-chart">
+            <h2 class="h4">Doanh thu theo ngày</h2>
+            <p>Ngày có đơn xác nhận · UTC+7 · VND</p>
+            @if (data.Days.Count == 0) { <p>Chưa có đơn trong kỳ.</p> }
+            <div class="daily-bars">
+                @foreach (var day in data.Days)
+                {
+                    var label = $"{day.Day:dd/MM/yyyy} · {day.Revenue.ToString("N0", numbers)} ₫";
+                    <div tabindex="0" title="@label" aria-label="@label">
+                        <span>@day.Revenue.ToString("N0", numbers)</span>
+                        <i style="height:@((int)(120 * day.Revenue / peak))px"></i>
+                        <small>@day.Day.ToString("dd/MM/yy")</small>
+                    </div>
+                }
+            </div>
+        </section>
+        <section class="form-panel">
+            <h2 class="h4">Toàn bộ suất đã lọc</h2>
+            <p class="muted">Tính cả đơn ngoài khoảng ngày đã chọn.</p>
+            <strong>Lấp đầy · @metrics.Occupancy.ToString("0.#", numbers)%</strong>
+            <progress value="@metrics.Sold" max="@Math.Max(1, metrics.Capacity)"></progress>
+            <p>@metrics.Sold / @metrics.Capacity ghế đã bán · @metrics.Held đang giữ · @metrics.Available trống</p>
+            <strong>Check-in · @metrics.Attendance.ToString("0.#", numbers)%</strong>
+            <progress value="@metrics.Scanned" max="@Math.Max(1, metrics.Sold)"></progress>
+            <p>@metrics.Scanned / @metrics.Sold vé đã quét · @metrics.Unscanned chưa quét</p>
+        </section>
+    </div>
+    <h2 class="h4">Chi tiết theo sự kiện</h2>
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead><tr><th>Sự kiện</th><th>Đã bán / Tổng ghế</th><th>Lấp đầy</th><th>Đã quét / Vé</th><th>Check-in</th><th>Doanh thu trong kỳ</th></tr></thead>
+            <tbody>
+            @foreach (var row in data.Events)
+            {
+                <tr><th scope="row">@row.Title</th><td>@row.Sold / @row.Capacity</td>
+                    <td>@row.Occupancy.ToString("0.#", numbers)%</td><td>@row.Scanned / @row.Sold</td>
+                    <td>@row.Attendance.ToString("0.#", numbers)%</td><td>@row.Revenue.ToString("N0", numbers) ₫</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+</div>
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true" defer></script>
 }

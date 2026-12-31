@@ -56,7 +56,7 @@ public sealed class AdminOrdersController(AdminOrdersService service) : Controll
             Response.StatusCode = StatusCodes.Status400BadRequest;
             return View(new AdminDashboardPage(filters, null));
         }
-        return View(new AdminDashboardPage(filters, await service.TotalsAsync(filter, dates, ct)));
+        return View(await service.DashboardAsync(filters, dates, ct));
     }
 
     private (AdminOrderDateRange Dates, string? Error) ValidateFilter(AdminOrderFilter filter, int page = 1)

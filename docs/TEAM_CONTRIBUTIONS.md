@@ -20,4 +20,4 @@ Trình tạo sơ đồ, phân vùng giá, giới hạn giữ ghế, lịch mẫu
 
 Các PR trên được hợp nhất từ các nhánh thuộc `NguyenAn1027`. Tài liệu và bộ khung ban đầu có sử dụng hỗ trợ trong quá trình chuẩn bị. Lịch sử Git xác nhận các thay đổi đã đưa vào kho mã. Việc thiết kế, kiểm thử thủ công và phối hợp ngoài Git chưa có đủ dữ liệu để phân bổ theo từng thành viên hoặc tính tỷ lệ đóng góp.
 
-Xem thêm [kết quả kiểm thử](TEST_RESULTS.md).
+Có thể đối chiếu các thay đổi về quản trị, thiết kế ghế, soát vé và báo cáo với [đặc tả nghiệp vụ](USE_CASES.md). Xem thêm [kết quả kiểm thử](TEST_RESULTS.md).

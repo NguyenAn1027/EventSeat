@@ -33,4 +33,15 @@ public sealed record AdminOrderListPage(AdminOrderFilters Filters, IReadOnlyList
     int Page, bool HasNext);
 
 public sealed record AdminOrderTotals(long OrderCount, long TicketCount, decimal Revenue);
-public sealed record AdminDashboardPage(AdminOrderFilters Filters, AdminOrderTotals? Totals);
+public sealed record AdminDashboardPage(AdminOrderFilters Filters, AdminOrderTotals? Totals,
+    DashboardAnalytics? Analytics = null);
+public sealed record DailySales(DateOnly Day, decimal Revenue);
+public sealed record EventMetrics(string Title, int Capacity, int Held, int Sold, int Scanned, decimal Revenue)
+{
+    public int Available => Capacity - Held - Sold;
+    public int Unscanned => Sold - Scanned;
+    public decimal Occupancy => Percent(Sold, Capacity);
+    public decimal Attendance => Percent(Scanned, Sold);
+    private static decimal Percent(int value, int total) => total == 0 ? 0 : Math.Round(100m * value / total, 1);
+}
+public sealed record DashboardAnalytics(long Scanned, EventMetrics Overall, List<EventMetrics> Events, List<DailySales> Days);

@@ -1,8 +1,25 @@
 # Kết quả kiểm thử EventSeat
 
+## Kiểm tra local ngày 31/12/2026
+
+Bản Release trên Windows, .NET SDK 10.0.403 và PostgreSQL 17. Các lần thử ghi dữ liệu dùng cơ sở dữ liệu riêng. Kết quả này chưa xác nhận trạng thái GitHub Actions của các thay đổi local.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Build và xUnit | 0 lỗi, 0 cảnh báo. Đạt 93/93 trong lần chạy cuối, không bỏ qua ca nào. |
+| Vòng đời | Kiểm tra quyền tạm ngừng và mở lại, xác nhận trong khi tạm ngừng, tranh chấp lưu trữ, vé đã quét và lượt giữ hết hạn. |
+| Dashboard | Đối chiếu tổng đơn và vé với SQL tại ranh giới ngày UTC+7. Kiểm tra số vé chưa quét, mẫu số bằng 0, ghế đã hết hạn giữ và bộ lọc qua Fetch. |
+| Compose và HTTP | 5/5 nhóm cơ bản, 11/11 nhóm nghiệp vụ có QR. Đơn, vé và QR giữ nguyên sau khi tạo lại container với cùng volume và khóa ký. |
+| Chrome | Kiểm tra bốn mẫu ghế, vùng giá, ẩn, hoàn tác, làm lại, xem trước, đổi địa điểm và lưu suất. Kiểm tra chiều rộng 390, 768, 1366 và 1920 px. |
+| Stress Lab | 10, 25, 50, 100 giao dịch cùng tranh một ghế. Mỗi mức có đúng một thành công, còn lại xung đột, không có lỗi. |
+| 50 phiên HTTP riêng | 1 phản hồi 201, 49 phản hồi 409, không có 5xx. Đối chiếu SQL thành công với pool 60 kết nối. |
+| SignalR và camera | Trình duyệt thứ hai thấy ghế chuyển từ trống sang giữ, trả rồi bán. Camera mô phỏng đọc QR, lần quét thứ hai trả already_used. Chưa thử thiết bị vật lý. |
+
+Các mục dưới đây lưu kết quả của các phiên bản trước. Số nhóm HTTP thay đổi khi gộp các kiểm tra và thay luồng lưu trữ vé còn hiệu lực bằng luồng tạm ngừng bán.
+
 ## Live Monitor, đồng bộ ghế và check-in
 
-Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 57 giây, đạt 90/90 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
+Lần chạy Release ở đợt này trên PostgreSQL 17 hoàn tất trong 57 giây, đạt 90/90 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
 
 Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome với dữ liệu thử. Mỗi yêu cầu phát một thông báo khi bắt đầu và một thông báo khi kết thúc.
 

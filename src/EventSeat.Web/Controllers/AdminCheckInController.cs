@@ -28,7 +28,7 @@ public sealed record AdminCheckInPage(CheckInResult? Result, int TotalCheckedIn,
 public sealed class AdminCheckInController(ApplicationDbContext db, TicketQrService qr, IWebHostEnvironment env) : Controller
 {
     private IQueryable<GateShow> Shows(Guid? id = null) => db.Showtimes.AsNoTracking()
-        .Where(s => s.Event.Status == PublicationStatus.Published && (id == null || s.Id == id))
+        .Where(s => (s.Event.Status == PublicationStatus.Published || s.Event.Status == PublicationStatus.SalesPaused) && (id == null || s.Id == id))
         .OrderBy(s => s.StartsAt).ThenBy(s => s.Event.Title)
         .Select(s => new GateShow(s.Id, s.EventId, s.Event.Title, s.StartsAt, s.Venue.Name));
 
@@ -71,7 +71,7 @@ public sealed class AdminCheckInController(ApplicationDbContext db, TicketQrServ
         var closes = show.StartsAt.AddHours(4);
         var updated = await db.Tickets.Where(t => t.Id == ticketId && t.CheckedInAt == null
                 && t.ShowtimeSeat.ShowtimeId == show.Id
-                && t.ShowtimeSeat.Showtime.Event.Status == PublicationStatus.Published
+                && (t.ShowtimeSeat.Showtime.Event.Status == PublicationStatus.Published || t.ShowtimeSeat.Showtime.Event.Status == PublicationStatus.SalesPaused)
                 && (demo || (ApplicationDbContext.StatementTimestamp() >= opens
                     && ApplicationDbContext.StatementTimestamp() < closes)))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.CheckedInAt, t => ApplicationDbContext.StatementTimestamp()), ct);

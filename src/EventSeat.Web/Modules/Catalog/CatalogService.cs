@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventSeat.Web.Modules.Catalog;
 
-public sealed record EventCard(Guid Id, string Title, string Category, DateTime? StartsAt, decimal? FromPrice);
+public sealed record EventCard(Guid Id, string Title, string Category, DateTime? StartsAt, decimal? FromPrice, bool Paused);
 public sealed record EventListPage(IReadOnlyList<EventCard> Items, string Query, string Category, int Page, bool HasNext);
 public sealed record CatalogIndex(EventListPage Results, IReadOnlyList<string> Categories);
 public sealed record SeatMapEntry(Guid Id, string Label, int Row, int Column, decimal Price, string Status);
-public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Seats);
+public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Seats, bool SalesPaused);
 
 public sealed class CatalogService(ApplicationDbContext db)
 {
@@ -18,7 +18,7 @@ public sealed class CatalogService(ApplicationDbContext db)
         q = q?.Trim() ?? "";
         category = category?.Trim() ?? "";
         var now = DateTime.UtcNow;
-        var query = db.Events.AsNoTracking().Where(e => e.Status == PublicationStatus.Published);
+        var query = db.Events.AsNoTracking().Where(e => (e.Status == PublicationStatus.Published || e.Status == PublicationStatus.SalesPaused));
         if (q.Length > 0)
         {
             // The database default can be the C locale, where lower() only handles ASCII.
@@ -40,7 +40,7 @@ public sealed class CatalogService(ApplicationDbContext db)
 
         var projected = query.Select(e => new
         {
-            e.Id, e.Title, e.Category,
+            e.Id, e.Title, e.Category, Paused = e.Status == PublicationStatus.SalesPaused,
             StartsAt = e.Showtimes.Where(s => s.SalesCloseAt > now).Min(s => (DateTime?)s.StartsAt),
             FromPrice = e.Showtimes.Where(s => s.SalesCloseAt > now).SelectMany(s => s.Seats).Min(s => (decimal?)s.Price)
         });
@@ -55,13 +55,13 @@ public sealed class CatalogService(ApplicationDbContext db)
 
         var items = await projected
             .Skip((page - 1) * PageSize).Take(PageSize + 1)
-            .Select(e => new EventCard(e.Id, e.Title, e.Category, e.StartsAt, e.FromPrice))
+            .Select(e => new EventCard(e.Id, e.Title, e.Category, e.StartsAt, e.FromPrice, e.Paused))
             .ToListAsync(ct);
         return new EventListPage(items.Take(PageSize).ToList(), q, category, page, page < 10000 && items.Count > PageSize);
     }
 
     public Task<List<string>> PublishedCategoriesAsync(CancellationToken ct) => db.Events.AsNoTracking()
-        .Where(e => e.Status == PublicationStatus.Published).Select(e => e.Category).Distinct().OrderBy(c => c).ToListAsync(ct);
+        .Where(e => (e.Status == PublicationStatus.Published || e.Status == PublicationStatus.SalesPaused)).Select(e => e.Category).Distinct().OrderBy(c => c).ToListAsync(ct);
 
     public Task<Event?> DetailAsync(Guid id, CancellationToken ct)
     {
@@ -69,12 +69,12 @@ public sealed class CatalogService(ApplicationDbContext db)
         return db.Events.AsNoTracking()
             .Include(e => e.Showtimes.Where(s => s.SalesCloseAt > now)).ThenInclude(s => s.Venue)
             .Include(e => e.Showtimes.Where(s => s.SalesCloseAt > now)).ThenInclude(s => s.Seats)
-            .SingleOrDefaultAsync(e => e.Id == id && e.Status == PublicationStatus.Published, ct);
+            .SingleOrDefaultAsync(e => e.Id == id && (e.Status == PublicationStatus.Published || e.Status == PublicationStatus.SalesPaused), ct);
     }
 
     public Task<SeatMap?> ReadSeatMapAsync(Guid showtimeId, CancellationToken ct) =>
         db.Showtimes.AsNoTracking()
-            .Where(s => s.Id == showtimeId && s.Event.Status == PublicationStatus.Published
+            .Where(s => s.Id == showtimeId && (s.Event.Status == PublicationStatus.Published || s.Event.Status == PublicationStatus.SalesPaused)
                 && s.SalesCloseAt > ApplicationDbContext.StatementTimestamp())
             .Select(s => new SeatMap(
                 ApplicationDbContext.StatementTimestamp(),
@@ -83,6 +83,6 @@ public sealed class CatalogService(ApplicationDbContext db)
                         db.Tickets.Any(ticket => ticket.ShowtimeSeatId == seat.Id) ? "Booked"
                         : seat.ActiveHold != null && seat.ActiveHold.ExpiresAt > ApplicationDbContext.StatementTimestamp()
                             ? "Held" : "Available"))
-                    .ToList()))
+                    .ToList(), s.Event.Status == PublicationStatus.SalesPaused))
             .SingleOrDefaultAsync(ct);
 }

@@ -3,7 +3,7 @@ using EventSeat.Web.Modules.Booking;
 
 namespace EventSeat.Web.Modules.Catalog;
 
-public enum PublicationStatus { Draft, Published, Archived }
+public enum PublicationStatus { Draft, Published, Archived, SalesPaused }
 
 public sealed class Event
 {

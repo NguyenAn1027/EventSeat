@@ -1,0 +1,28 @@
+@startuml
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName DejaVu Sans
+skinparam ArrowColor #326854
+skinparam BorderColor #15392F
+skinparam BackgroundColor #FAFBF7
+skinparam usecaseBackgroundColor #E4F4EC
+skinparam usecaseBorderColor #336451
+skinparam stateBackgroundColor #E4F4EC
+skinparam stateBorderColor #336451
+[*] --> Draft
+Draft --> Published : Công bố khi hợp lệ
+Published --> SalesPaused : Tạm ngừng bán
+SalesPaused --> Published : Mở lại khi còn hạn bán
+Draft --> Archived : Lưu trữ
+Published --> Archived : Lưu trữ [an toàn]
+SalesPaused --> Archived : Lưu trữ [an toàn]
+Archived --> [*]
+note bottom of Archived
+  An toàn khi không có lượt giữ còn hạn
+  và mọi suất có vé đều đã đóng cổng.
+end note
+note bottom of SalesPaused
+  Vẫn xác nhận lượt giữ còn hạn
+  và soát vé theo giờ của suất.
+end note
+@enduml

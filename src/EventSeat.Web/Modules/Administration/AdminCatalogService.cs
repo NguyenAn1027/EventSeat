@@ -7,6 +7,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventSeat.Web.Modules.Administration;
 
+public sealed record ArchiveImpact(int Shows, int Tickets, int Orders, int Held)
+{
+    public bool Blocked => Held > 0 || Tickets > 0;
+}
+
 public sealed class AdminCatalogService(ApplicationDbContext db)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -132,6 +137,33 @@ public sealed class AdminCatalogService(ApplicationDbContext db)
         return show.Id;
     }
 
+    public async Task<ArchiveImpact> ImpactAsync(Guid id, CancellationToken ct)
+    {
+        var seats = db.ShowtimeSeats.Where(s => s.Showtime.EventId == id);
+        var held = await seats.CountAsync(s => s.ActiveHold != null &&
+            s.ActiveHold.ExpiresAt > ApplicationDbContext.StatementTimestamp(), ct);
+        var pending = await db.Tickets.Where(t => t.ShowtimeSeat.Showtime.EventId == id &&
+                t.ShowtimeSeat.Showtime.StartsAt.AddHours(4) > ApplicationDbContext.StatementTimestamp())
+            .GroupBy(t => t.ShowtimeSeat.ShowtimeId)
+            .Select(g => new { Tickets = g.Count(), Orders = g.Select(t => t.OrderId).Distinct().Count() })
+            .ToListAsync(ct);
+        return new(pending.Count, pending.Sum(x => x.Tickets), pending.Sum(x => x.Orders), held);
+    }
+
+    public async Task SetSalesAsync(Guid id, bool pause, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var item = await LockEvent(id, ct);
+        if (item.Status != (pause ? PublicationStatus.Published : PublicationStatus.SalesPaused))
+            throw new CatalogRuleException("Trạng thái sự kiện đã thay đổi. Hãy kiểm tra lại.", 409);
+        if (!pause && !await db.Showtimes.AnyAsync(s => s.EventId == id &&
+                s.SalesCloseAt > ApplicationDbContext.StatementTimestamp(), ct))
+            throw new CatalogRuleException("Tất cả suất đã qua hạn bán vé.", 409);
+        item.Status = pause ? PublicationStatus.SalesPaused : PublicationStatus.Published;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     public async Task ChangeStatusAsync(Guid id, bool archive, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -139,7 +171,14 @@ public sealed class AdminCatalogService(ApplicationDbContext db)
         var showtimes = await db.Showtimes.FromSqlInterpolated($"""
             SELECT * FROM "Showtimes" WHERE "EventId" = {id} ORDER BY "Id" FOR UPDATE
             """).ToListAsync(ct);
-        if (archive) item.Status = PublicationStatus.Archived;
+        if (archive)
+        {
+            // Booking and confirmation take a shared lock on the same event before writing.
+            var impact = await ImpactAsync(id, ct);
+            if (impact.Blocked)
+                throw new CatalogRuleException($"Chưa thể lưu trữ. Còn {impact.Held} ghế đang giữ và {impact.Tickets} vé thuộc {impact.Orders} đơn cho {impact.Shows} suất chưa đóng cổng.", 409);
+            item.Status = PublicationStatus.Archived;
+        }
         else if (item.Status != PublicationStatus.Published)
         {
             RequireDraft(item);

@@ -51,7 +51,7 @@ public sealed class ConfirmService(IDbContextFactory<ApplicationDbContext> conte
             throw new HoldRuleException(409, "HOLD_EXPIRED", "Lượt giữ ghế đã hết hạn. Vui lòng chọn ghế lại.");
         if (showtime.SalesCloseAt <= decision)
             throw new HoldRuleException(409, "SALES_CLOSED", "Suất diễn đã đóng bán.");
-        if (item.Status != PublicationStatus.Published || items.Count == 0 || inventory.Count != items.Count
+        if (item.Status is not (PublicationStatus.Published or PublicationStatus.SalesPaused) || items.Count == 0 || inventory.Count != items.Count
             || inventory.Any(s => s.ActiveHoldId != holdId)
             || await db.Tickets.AnyAsync(t => seatIds.Contains(t.ShowtimeSeatId), ct))
             throw InvalidHold();

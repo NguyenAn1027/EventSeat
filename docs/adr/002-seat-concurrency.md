@@ -49,6 +49,10 @@ Giao dịch giữ tối đa 8 ghế cùng suất và chỉ thành công khi toà
 - Xác nhận cùng một lượt giữ bằng khóa mới vẫn trả đơn đã có. `Orders.HoldId` và `Tickets.ShowtimeSeatId` có ràng buộc duy nhất.
 - Giao dịch tạo và xác nhận đặt giới hạn chờ khóa 2 giây, giới hạn câu lệnh 6 giây và tối đa 3 lần thử cho lỗi có thể thử lại.
 
+## Thay đổi trạng thái sự kiện
+
+Giữ và xác nhận lấy khóa FOR SHARE trên sự kiện. Lệnh tạm ngừng, mở bán lại và lưu trữ lấy FOR UPDATE. Nếu lưu trữ hoàn tất trước, yêu cầu giữ mới thấy sự kiện đã ẩn. Nếu giữ hoàn tất trước, lệnh lưu trữ phải kiểm tra lại lượt giữ và vé dưới khóa. Tạm ngừng chỉ chặn giữ mới. Hạn giữ và điều kiện xác nhận vẫn áp dụng như cũ.
+
 ## Giới hạn và kiểm tra
 
 Ràng buộc duy nhất ngăn phát hai vé cùng ghế. Để bảo đảm ghế đã bán cũng không còn lượt giữ hiện hành, mọi đường ghi phải tuân thủ quy tắc cập nhật con trỏ. [Kiểm tra SQL](../../tests/stress_holds_audit.sql) và [kế hoạch kiểm thử](../TEST_PLAN.md) đối chiếu các điều kiện này.

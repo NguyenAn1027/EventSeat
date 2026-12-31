@@ -282,15 +282,8 @@ public sealed partial class HoldIntegrationTests
 
         using var archived = await archive;
         using var response = await confirm;
-        Assert.Equal(HttpStatusCode.Redirect, archived.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, archived.StatusCode);
         Assert.Empty(await Current(owner, show));
-        if (archiveFirst)
-        {
-            await Problem(response, HttpStatusCode.Conflict, "HOLD_INVALID");
-            await AssertNotIssued(hold.HoldId, key);
-            return;
-        }
-
         var receipt = await ReadReceipt(response, HttpStatusCode.Created);
         using var replay = await Confirm(owner, hold.HoldId, Guid.NewGuid());
         Assert.Equal(receipt, await ReadReceipt(replay, HttpStatusCode.OK));

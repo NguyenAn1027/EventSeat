@@ -1,40 +1,14 @@
 # Phân tích nghiệp vụ EventSeat
 
-## 1. Ca sử dụng
+## 1. Ca sử dụng và vòng đời sự kiện
 
-Sơ đồ biểu diễn các tác nhân và chức năng bằng Mermaid. Khách có thể xem sơ đồ trước khi đăng nhập. Tài khoản mua vé và tài khoản quản trị có quyền riêng.
+![Biểu đồ ca sử dụng](diagrams/use-case.svg)
 
-```mermaid
-flowchart LR
-    Guest[Khách truy cập]
-    User[Người mua vé]
-    Admin[Quản trị viên]
-    subgraph EventSeat
-        Find([Tìm sự kiện và xem sơ đồ])
-        Login([Đăng ký hoặc đăng nhập])
-        Hold([Giữ và trả ghế])
-        Buy([Xác nhận đơn])
-        Ticket([Xem và sao chép vé QR])
-        Plan([Tạo sự kiện và suất diễn])
-        Map([Thiết kế sơ đồ và giá])
-        Publish([Công bố hoặc lưu trữ])
-        Gate([Chọn suất và soát vé])
-        Reports([Xem doanh thu và xuất đơn])
-        Lab([Kiểm thử tranh ghế])
-    end
-    Guest --> Find
-    Guest --> Login
-    User --> Find
-    User --> Hold
-    User --> Buy
-    User --> Ticket
-    Admin --> Plan
-    Admin --> Map
-    Admin --> Publish
-    Admin --> Gate
-    Admin --> Reports
-    Admin --> Lab
-```
+Xem [18 ca sử dụng và 5 đặc tả](USE_CASES.md) cùng [mã nguồn PlantUML](diagrams/use-case.puml).
+
+![Các trạng thái sự kiện](diagrams/event-lifecycle.svg)
+
+[Mã nguồn vòng đời](diagrams/event-lifecycle.puml). Để tạo lại hai hình từ thư mục gốc, chạy `plantuml -charset UTF-8 -tsvg docs/diagrams/*.puml`. Các biểu đồ tuần tự bên dưới dùng Mermaid.
 
 ## 2. Giữ ghế và xác nhận đơn
 

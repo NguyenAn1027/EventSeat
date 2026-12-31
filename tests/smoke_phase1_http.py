@@ -1,7 +1,7 @@
 """Smoke test for catalog, booking, check-in, Live Monitor and Admin reports.
 
 Set EVENTSEAT_SMOKE_ADMIN_EMAIL and EVENTSEAT_SMOKE_ADMIN_PASSWORD for a demo
-Admin. The test checks in its own ticket when QR is available and archives its event.
+Admin. The test checks in its own ticket when QR is available and pauses and resumes sales.
 """
 import argparse
 import base64
@@ -198,7 +198,7 @@ def check_admin_reports(base, guest, user, admin, event_id, show_id, order_path,
         request(user, base, path, 403)
     order_list, _ = request(admin, base, orders, 200)
     require(f'href="{order_path}"' in order_list and "175.000" in order_list,
-            "the filtered Admin list did not show the archived event's order")
+            "the filtered Admin list did not show the paused event's order")
     summary, _ = request(admin, base, dashboard, 200)
     for metric, value in (("order-count", "1"), ("ticket-count", "1"), ("revenue", "175.000 ₫")):
         require(re.search(rf'id="report-{metric}"[^>]*>{re.escape(value)}</dd>', summary),
@@ -380,22 +380,26 @@ def main():
     event["Title"] += " cập nhật"
     post(admin, base, admin_path + "/edit", 302, edit, **event)
     require(event["Title"] in request(guest, base, public_path, 200)[0], "public metadata did not update")
-    post(admin, base, admin_path + "/archive", 302, details)
-    request(guest, base, public_path, 404)
-    request(guest, base, seat_map_path, 404)
-    require(json.loads(request(user, base, current, 200)[0]) == [], "archived showtime returned an active hold")
-    archived_confirm, _ = request(user, base, f'/api/holds/{remaining_hold["holdId"]}/confirm', 409,
-                                  headers=new_key, method="POST")
-    require(json.loads(archived_confirm)["code"] == "HOLD_INVALID", "archived hold could be confirmed")
+    post(admin, base, admin_path + "/archive", 409, details)
+    post(admin, base, admin_path + "/pause", 302, details)
+    request(guest, base, public_path, 200)
+    require(json.loads(request(guest, base, seat_map_path, 200)[0])["salesPaused"], "pause missing")
+    require(len(json.loads(request(user, base, current, 200)[0])) == 1, "pause lost active hold")
+    blocked, _ = request(user, base, "/api/holds", 409, json_body=payload,
+                         headers={**headers, "Idempotency-Key": str(uuid.uuid4())})
+    require(json.loads(blocked)["code"] == "SALES_PAUSED", "pause did not block new sales")
     request(user, base, order_path, 200)
-    require(ticket_path in request(user, base, "/my-tickets", 200)[0], "archive hid a confirmed ticket from history")
-    require(ticket_qr(request(user, base, ticket_path, 200)[0]) == png, "archive changed or hid the ticket QR")
+    require(ticket_path in request(user, base, "/my-tickets", 200)[0], "pause hid a confirmed ticket")
+    require(ticket_qr(request(user, base, ticket_path, 200)[0]) == png, "pause changed ticket QR")
     post(admin, base, admin_path + "/publish", 409, details)
-    checks.append("Published structure cannot change; metadata can; Archive hides the event")
-    checks.append("Public seat map matches the configured inventory and hides Draft and Archived showtimes")
-    checks.append("Ticket history is scoped to its owner, and private ticket details remain available after archive")
     check_admin_reports(base, guest, user, admin, event_id, show_id, order_path, receipt)
-    checks.append("Admin reports filter archived sales and count only the confirmed order, ticket and simulated total")
+    checks.append("Filtered reports count confirmed sales only")
+    request(user, base, f'/api/holds/{remaining_hold["holdId"]}/confirm', 201,
+            headers={**headers, "Idempotency-Key": str(uuid.uuid4())}, method="POST")
+    post(admin, base, admin_path + "/archive", 409, details)
+    post(admin, base, admin_path + "/resume", 302, details)
+    require(not json.loads(request(guest, base, seat_map_path, 200)[0])["salesPaused"], "resume failed")
+    checks.append("Archive protects active holds and tickets. Pause allows existing confirmation, resume reopens sales")
     evidence = {"origin": base, "passed": len(checks), "checks": checks}
     if args.record_persistence:
         evidence["booking"] = {

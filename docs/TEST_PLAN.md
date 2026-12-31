@@ -25,7 +25,7 @@ python tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr
 
 [Smoke cơ bản](../tests/smoke_http.py) kiểm tra trang chi tiết theo hai trạng thái của lịch mẫu. Nếu còn mở bán, mỗi nút chọn suất phải trỏ tới đúng API ghế của suất đó. Nếu đã đóng bán, trang phải hiện thông báo hết suất. [Smoke nghiệp vụ](../tests/smoke_phase1_http.py) luôn tạo một suất tương lai nên chỉ chấp nhận sơ đồ đang mở. Cả hai dùng [BookingPage](../tests/smoke_support.py) để đọc HTML mà không phụ thuộc tên lớp CSS.
 
-Smoke nghiệp vụ còn kiểm tra quyền truy cập và các thành phần chính của Live Monitor và Check-in. Khi có QR, script dùng vé vừa tạo để gửi mã hai lần và kiểm tra lần thứ hai bị từ chối. Kiểm tra camera và cập nhật trực tiếp trên trình duyệt được mô tả ở mục 3.
+Smoke cơ bản tìm đủ năm mã sự kiện mẫu qua các trang, cho phép tồn tại sự kiện do lần thử trước tạo. Smoke nghiệp vụ giữ lại sự kiện có vé và xác minh tạm ngừng bán, xác nhận lượt còn hạn, chặn lưu trữ và mở bán lại. Script còn kiểm tra quyền truy cập và các thành phần chính của Live Monitor và Check-in. Khi có QR, script dùng vé vừa tạo để gửi mã hai lần và kiểm tra lần thứ hai bị từ chối. Kiểm tra camera và cập nhật trực tiếp trên trình duyệt được mô tả ở mục 3.
 
 [Workflow CI](../.github/workflows/ci.yml) còn lưu định danh đơn, vé và thông tin kiểm tra QR, dừng Compose rồi khởi động lại với cùng volume và khóa để đối chiếu dữ liệu.
 
@@ -37,7 +37,7 @@ Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực t�
 |---|---|---|
 | F01 | Lọc theo tên tiếng Việt, đổi thể loại, ngày và giá, xóa bộ lọc | Thẻ sự kiện thay đổi tại chỗ, bản nháp không xuất hiện. |
 | F02 | Đăng ký, đổi mật khẩu rồi đăng nhập lại. Mở trang Admin bằng User. | Mật khẩu mới có hiệu lực, trang Admin trả 403 cho User. |
-| F03 | Tạo nháp, thêm suất và ghế, công bố rồi lưu trữ | Danh mục chỉ hiển thị sự kiện trong thời gian công bố. |
+| F03 | Tạo nháp, thêm suất, công bố, tạm ngừng, mở lại và lưu trữ | Chỉ Published và SalesPaused hiện công khai. Chặn lưu trữ khi có ghế đang giữ hoặc suất có vé chưa đóng cổng. |
 | F04–F05 | Hai tài khoản mở cùng suất. A giữ A1, B thử giữ A1 cùng A2. | Nếu yêu cầu B tới server khi A1 đang được giữ, B nhận 409. A2 không bị giữ riêng. |
 | F05 | Tải lại khi đang giữ, thử hủy và thử chờ hết hạn ở hai lượt khác nhau | Hạn giữ không kéo dài khi tải lại. Người khác có thể giữ lại ghế sau khi hủy hoặc hết hạn. |
 | F06 | Xác nhận 2 ghế và gửi lại yêu cầu | Một đơn, đúng 2 vé và tổng tiền khớp giá lúc giữ. |
@@ -82,3 +82,15 @@ python tests/stress_holds_http.py http://127.0.0.1:8080 --allow-stress --revisio
 ```
 
 Kỳ vọng 1 phản hồi 201, 49 phản hồi 409 và 0 lỗi máy chủ. Kiểm tra kết quả sau xác nhận bằng [các truy vấn SQL](../tests/stress_holds_audit.sql). Ghi lại phiên bản, cấu hình kết nối và độ trễ khi so sánh các lần chạy.
+
+## Kiểm tra hồi quy trước khi nộp
+
+| Tình huống | Kết quả cần quan sát |
+|---|---|
+| Mở Builder mới, chọn lần lượt 4 mẫu | Mặc định 60 ghế. Mini 24, Standard 60, Premium 96, Large 180. Từ chối 301 ghế. |
+| Chọn một hàng, cả sơ đồ và một vùng. Áp giá, ẩn một ghế, làm lại rồi hoàn tác | JSON, chú thích và tổng giá cùng thay đổi. Mở xem trước hai lần vẫn đúng số ghế. |
+| Tạo lại sau khi sửa hoặc rời trang | Có cảnh báo. Hủy thao tác giữ nguyên sơ đồ. |
+| Tạm ngừng từ trang chi tiết khi khách đang giữ ghế | Khách thấy trạng thái mới sau đồng bộ. Giữ mới trả 409. Xác nhận và check-in đúng giờ vẫn thành công. |
+| Tranh chấp lưu trữ với giữ hoặc xác nhận | Không có trường hợp sự kiện đã lưu trữ nhưng còn lượt giữ hợp lệ hoặc vé chưa qua giờ đóng cổng. |
+| Dashboard, đơn ở hai phía mốc 00 giờ Việt Nam | Đơn được nhóm đúng ngày. Lọc 7 ngày, 30 ngày và quay lại khôi phục URL. Sức chứa không đổi khi chỉ lọc ngày. |
+| Mở Dashboard, Builder, trang khách và chi tiết quản trị | Kiểm tra 390, 768, 1366 và 1920 px. Trang không tràn ngang, vùng ghế và bảng có thể cuộn riêng. |

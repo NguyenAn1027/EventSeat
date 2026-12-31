@@ -310,8 +310,27 @@
 #builder-map button[aria-pressed=true] { outline: 3px solid #15392f; outline-offset: 1px; }
 #builder-map button[data-hidden=true] { text-decoration: line-through; color: #636963; border-style: dashed; }
 #builder-legend { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
-#builder-legend span { font-size: .8rem; font-weight: 700; padding: .35rem .7rem; border-radius: 1rem; }
+#builder-legend button { font-size: .8rem; font-weight: 700; padding: .35rem .7rem; border-radius: 1rem; }
 #builder-status { color: #344e43; font-size: .92rem; }
 #builder-json summary { font-weight: 600; color: #425d54; }
 @media (max-width: 991px) { #monitor-grid { grid-template-columns: repeat(10,minmax(0,1fr)); } }
 @media (max-width: 550px) { #monitor-grid { grid-template-columns: repeat(5,minmax(0,1fr)); } }
+
+.status-salespaused { background: #fff1da; color: #764410; }
+.review-panel { width: min(94vw,32rem); color: #15392f; background: #fafaf5; padding: 1.5rem; border: none; border-radius: 1.3rem; }
+.review-panel::backdrop { background: #092a24a8; }
+#builder-dialog { width: min(96vw,65rem); }
+#builder-map button, #builder-legend button { background: var(--wash); border: 1px solid var(--tone); color: #15392f; }
+#builder-map button[data-hidden=true] { background: #e6e7e5; border-color: #899389; }
+#builder-map button[aria-pressed=true] { background: #dafb72; color: #15392f; }
+
+#dashboard[aria-busy=true] { opacity:.6; }
+#dashboard progress { display:block; width:100%; accent-color:#21634c; }
+#dashboard td { white-space:nowrap; }
+.report-grid { display:grid; gap:1rem; margin:1.4rem 0; grid-template-columns:minmax(0,1fr); }
+@media (min-width: 960px) { .report-grid { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); } }
+.report-chart { background:#15392f; color:#fafaf5; border-radius:1.3rem; padding:1.5rem; }
+.daily-bars { display:flex; align-items:end; overflow:auto; gap:1rem; padding-bottom:.65rem; }
+.daily-bars div { display:grid; justify-items:center; gap:.5rem; min-width:max-content; font-size:.85rem; }
+.daily-bars i { width:2.2rem; background:#dafb72; border-radius:.5rem .5rem 0 0; min-height:2px; }
+.daily-bars div:is(:hover,:focus) i { background:#ffbd79; }

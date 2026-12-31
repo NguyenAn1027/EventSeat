@@ -4,6 +4,7 @@
     var label = Model switch
     {
         PublicationStatus.Published => "Đã công bố",
+        PublicationStatus.SalesPaused => "Tạm ngừng bán",
         PublicationStatus.Archived => "Đã lưu trữ",
         _ => "Nháp"
     };
