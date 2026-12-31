@@ -69,7 +69,40 @@
         }
     </fieldset>
 
-    <div class="my-3">
+    <section id="builder" hidden class="my-4" data-fixed="@ViewData["FixedVenueId"]"
+             data-url="@Url.Action("VenueSeats", new { eventId = Model.EventId })">
+        <div class="d-flex flex-wrap justify-content-between gap-2">
+            <h2>Thiết kế sơ đồ ghế</h2>
+            <strong id="builder-summary"></strong>
+        </div>
+        <p id="builder-note" class="muted"></p>
+        <div class="builder-tools" id="builder-shape">
+            <label>Số hàng<input class="form-control" type="number" id="builder-rows" min="1" max="300" value="6" /></label>
+            <label>Ghế mỗi hàng<input class="form-control" type="number" id="builder-cols" min="1" max="300" value="10" /></label>
+            <button type="button" id="builder-generate" class="btn btn-dark">Tạo sơ đồ mới</button>
+        </div>
+        <div class="builder-tools">
+            <label>Từ hàng<select class="form-select" id="builder-from"></select></label>
+            <label>Đến hàng<select class="form-select" id="builder-to"></select></label>
+            <button type="button" id="builder-range" class="btn btn-outline-dark">Chọn vùng</button>
+            <button type="button" id="builder-clear" class="btn btn-outline-dark">Bỏ chọn</button>
+        </div>
+        <div class="builder-canvas">
+            <p class="seat-map-stage">Sân khấu</p>
+            <div id="builder-map" tabindex="0" role="group" aria-label="Chọn ghế để chỉnh giá hoặc ẩn"></div>
+            <div id="builder-legend"></div>
+        </div>
+        <p role="status" id="builder-status" class="mt-2"></p>
+        <div class="builder-tools">
+            <label>Giá ghế (VND)<input type="number" id="builder-price" class="form-control" min="0" max="999999999999" value="250000" /></label>
+            <button type="button" id="builder-apply" class="btn btn-lime">Áp giá</button>
+            <button type="button" id="builder-hide" class="btn btn-outline-danger">Ẩn ghế</button>
+            <button type="button" id="builder-restore" class="btn btn-outline-dark">Khôi phục</button>
+            <button type="button" id="builder-undo" class="btn btn-outline-dark">Hoàn tác</button>
+        </div>
+    </section>
+    <details class="my-3" id="builder-json" open>
+        <summary class="mb-2">Dữ liệu ghế nâng cao (JSON)</summary>
         <label asp-for="SeatsJson" class="form-label"></label>
         <textarea asp-for="SeatsJson" class="form-control code-input" rows="8" maxlength="60000"
                   spellcheck="false" autocapitalize="off" aria-describedby="seat-json-help"></textarea>
@@ -79,8 +112,11 @@
             <code>column</code> và <code>price</code> (số nguyên VND, từ 0).
             Với địa điểm có sẵn, mã và tọa độ phải khớp sơ đồ gốc; <code>seatId</code> không bắt buộc.
         </p>
-    </div>
+    </details>
     <button type="submit" class="btn btn-dark">Lưu suất diễn</button>
 </form>
 
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/seat-builder.js" asp-append-version="true" defer></script>
+}

@@ -17,6 +17,8 @@ flowchart LR
   Admin --> DB
 ```
 
+Xem [ca sử dụng và bốn sơ đồ tuần tự](DIAGRAMS.md) để theo dõi đường đi của yêu cầu qua các thành phần.
+
 ## Tìm mã nguồn theo nghiệp vụ
 
 | Điểm bắt đầu | Trách nhiệm |
@@ -53,7 +55,7 @@ MVC kiểm tra token chống giả mạo trên các yêu cầu thay đổi dữ 
 | Sơ đồ ghế | Sau khi giao dịch giữ, trả hoặc đặt hoàn tất, `SeatNotifier` gửi ID suất tới nhóm đang xem suất đó. | Đăng ký lại nhóm khi đổi suất hoặc kết nối lại. Tải sơ đồ và lượt giữ của chính tài khoản qua Fetch. Việc tải lại mỗi 4 giây xử lý cả trường hợp hết hạn. |
 | Live Monitor | `StressLabService` đưa tiến độ vào hàng đợi để gửi cho tài khoản Admin đang chạy thử. Giao dịch không phải chờ gửi SignalR. | Lọc theo `runId`. Khi POST hoàn tất, lấy toàn bộ kết quả từ `report.attempts` để bù thông báo bị lỡ. |
 
-Cấu hình hiện tại chạy một tiến trình web. Nhóm SignalR và giới hạn một lượt Stress Lab cùng lúc có phạm vi trong tiến trình đó. Khi triển khai nhiều tiến trình, cần bổ sung cơ chế phân phối thông báo và điều phối lượt thử giữa các máy. Khóa ghế và ràng buộc phát vé vẫn do PostgreSQL thực thi.
+Giới hạn 30 POST tạo lượt giữ mỗi phút cho một tài khoản áp dụng trong từng tiến trình web. Giới hạn 8 ghế đang giữ cho cùng tài khoản và suất dùng khóa PostgreSQL giữa các tiến trình. Cấu hình hiện tại chạy một tiến trình web. Nhóm SignalR và giới hạn một lượt Stress Lab cùng lúc có phạm vi trong tiến trình đó. Khi triển khai nhiều tiến trình, cần bổ sung cơ chế phân phối thông báo và điều phối lượt thử giữa các máy. Khóa ghế và ràng buộc phát vé vẫn do PostgreSQL thực thi.
 
 ## Thư viện trình duyệt
 
@@ -90,4 +92,4 @@ Tiến trình đầu áp dụng migration và tạo dữ liệu mẫu rồi tho�
 
 - `/health/live` phản ánh tiến trình web đang trả lời.
 - `/health/ready` trả 200 khi không còn migration chờ áp dụng, có hai vai trò và truy vấn được bảng sự kiện. Nếu nhận 503, kiểm tra kết nối, log khởi tạo và tình trạng migration.
-- Trên Docker, volume `postgres_data` giữ dữ liệu qua lần dừng. Chạy lại khởi tạo sẽ bỏ qua sự kiện mẫu đã có cùng ID. Lịch cũ trong volume có thể khác lịch của bản cài mới.
+- Trên Docker, volume `postgres_data` giữ dữ liệu qua lần dừng. Chạy lại khởi tạo sẽ bỏ qua sự kiện mẫu đã có cùng ID. Lịch cũ trong volume có thể khác lịch của bản cài mới. Các suất công khai mới được xếp sau ngày khởi tạo tại Việt Nam 7, 14, 21, 30 và 45 ngày.

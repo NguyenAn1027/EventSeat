@@ -34,6 +34,10 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         var showtime = await BookingTransaction.LockShowtimeAsync(db, parentId.Value, showtimeId, ct)
             ?? throw ShowtimeNotFound();
         var inventory = await BookingTransaction.LockInventoryAsync(db, showtimeId, seatIds, ct);
+        // Disjoint seats do not share a row lock. Serialize quota checks across processes.
+        var quotaKey = $"hold:{showtimeId:D}:{userId}";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({quotaKey}, 0))", ct);
         var decision = await BookingTransaction.ReadDecisionTimeAsync(db, ct);
         if (showtime.SalesCloseAt <= decision)
             throw new HoldRuleException(409, "SALES_CLOSED", "Suất diễn đã đóng bán.");
@@ -50,6 +54,12 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
             .ToArray();
         if (rejected.Length > 0)
             throw new HoldRuleException(409, "SEAT_UNAVAILABLE", "Một hoặc nhiều ghế không còn khả dụng cho suất này.", rejected);
+
+        var held = await db.ShowtimeSeats.CountAsync(s => s.ShowtimeId == showtimeId
+            && s.ActiveHold != null && s.ActiveHold.UserId == userId && s.ActiveHold.ExpiresAt > decision, ct);
+        if (held + seatIds.Length > 8)
+            throw new HoldRuleException(409, "HOLD_LIMIT_EXCEEDED",
+                $"Bạn đang giữ {held} ghế. Mỗi tài khoản chỉ được giữ tối đa 8 ghế cho một suất.");
 
         var maximumExpiry = decision.AddMinutes(5);
         var hold = new SeatHold

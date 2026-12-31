@@ -13,7 +13,13 @@ namespace EventSeat.Web.Controllers;
 [Authorize(Policy = AccountRoles.AdminPolicy), Route("admin/events/{eventId:guid}/showtimes")]
 public sealed class AdminShowtimesController(ApplicationDbContext db, AdminCatalogService service) : Controller
 {
-    private static readonly JsonSerializerOptions FormJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    private static readonly JsonSerializerOptions FormJson = new(JsonSerializerDefaults.Web) { WriteIndented = false };
+
+    [HttpGet("venue-seats")]
+    public async Task<IActionResult> VenueSeats(Guid venueId, CancellationToken ct) =>
+        Json(await db.Seats.AsNoTracking().Where(s => s.VenueId == venueId)
+            .OrderBy(s => s.Row).ThenBy(s => s.Column)
+            .Select(s => new { s.Label, s.Row, s.Column }).ToListAsync(ct));
 
     [HttpGet("create")]
     public async Task<IActionResult> Create(Guid eventId, CancellationToken ct)
@@ -41,6 +47,7 @@ public sealed class AdminShowtimesController(ApplicationDbContext db, AdminCatal
             .SingleOrDefaultAsync(s => s.Id == id && s.EventId == eventId, ct);
         if (item is null) return NotFound();
         if (item.Event.Status != PublicationStatus.Draft) return Conflict("Chỉ sự kiện Nháp được cấu hình suất.");
+        ViewData["FixedVenueId"] = item.VenueId;
         await Populate(item.Event.Title, item.Venue.Name, ct);
         return View(new ShowtimeInput
         {
@@ -79,8 +86,9 @@ public sealed class AdminShowtimesController(ApplicationDbContext db, AdminCatal
         var title = await db.Events.Where(e => e.Id == eventId).Select(e => e.Title).SingleOrDefaultAsync(ct);
         if (title is null) return NotFound();
         var fixedVenue = await db.Showtimes.Where(s => s.EventId == eventId && s.Id == input.Id)
-            .Select(s => s.Venue.Name).SingleOrDefaultAsync(ct);
-        await Populate(title, fixedVenue, ct);
+            .Select(s => new { s.VenueId, s.Venue.Name }).SingleOrDefaultAsync(ct);
+        ViewData["FixedVenueId"] = fixedVenue?.VenueId;
+        await Populate(title, fixedVenue?.Name, ct);
         return View("Edit", input);
     }
 

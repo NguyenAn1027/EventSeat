@@ -8,13 +8,13 @@ EventSeat quản lý vòng đời của một chỗ ngồi từ lúc mở bán �
 |---|---|---|
 | F01 | Khách truy cập | Xem sự kiện đã công bố. Tìm theo tên, lọc thể loại, ngày, giá và sắp xếp mà không phải tải lại toàn trang. |
 | F02 | Người dùng | Đăng ký, đăng nhập, xem hồ sơ, đổi mật khẩu và đăng xuất. Tài khoản khách hàng không truy cập được trang Admin. |
-| F03 | Admin | Tạo nháp, thêm suất, sơ đồ ghế và giá trước khi công bố. Sự kiện đã lưu trữ biến mất khỏi danh mục công khai. |
+| F03 | Admin | Tạo nháp, thêm suất, tạo 1–300 ghế theo hàng và cột, áp giá từng ghế hoặc từng vùng, ẩn và khôi phục ghế trước khi công bố. Sự kiện đã lưu trữ biến mất khỏi danh mục công khai. |
 | F04 | Khách truy cập | Xem sơ đồ theo vùng giá. Nhận thay đổi khi phiên khác giữ, trả hoặc đặt ghế cùng suất qua SignalR. Nếu mất kết nối, sơ đồ vẫn cập nhật định kỳ. Ghế đang chọn chỉ tồn tại trên giao diện cho đến khi máy chủ nhận giữ thành công. |
-| F05 | User | Giữ 1–8 ghế khác nhau trong cùng suất, khôi phục lượt giữ khi tải lại và hủy trước khi xác nhận. |
+| F05 | User | Giữ tối đa 8 ghế còn hạn trên mỗi tài khoản và suất, kể cả khi gửi đồng thời nhiều yêu cầu, khôi phục lượt giữ khi tải lại và hủy trước khi xác nhận. |
 | F06 | User | Xác nhận giả lập tạo một đơn theo giá lúc giữ và một vé cho mỗi ghế. Gửi lại yêu cầu cho cùng lượt giữ đã xác nhận trả về đơn cũ. |
 | F07 | Chủ vé, Admin | Mở chi tiết vé đã phát hành kể cả khi sự kiện được lưu trữ. Nếu có khóa hợp lệ, xem QR và sao chép mã check-in. |
 | F08 | Admin | Lọc đơn theo sự kiện, suất và khoảng ngày, xuất CSV, đối chiếu số đơn, số vé và tổng doanh thu. |
-| F09 | Admin | Quét QR bằng camera hoặc nhập mã thủ công. Kiểm tra chữ ký, ghi giờ sử dụng đầu tiên và phân biệt mã sai, vé không tồn tại, vé đã dùng. |
+| F09 | Admin | Quét QR bằng camera hoặc nhập mã thủ công. Đối chiếu chữ ký, sự kiện, suất và giờ vào cửa. Chỉ ghi giờ sử dụng lần đầu. Xem bộ đếm và lịch sử theo suất. |
 | F10 | Admin | Chọn sự kiện, suất và ghế trống trong Stress Lab. Chạy 10, 25, 50 hoặc 100 lượt, theo dõi từng yêu cầu trên Live Monitor, kiểm tra số giao dịch đồng thời và trạng thái sau khi dọn. So sánh lịch sử và xuất CSV. |
 
 ## Quy tắc cần giữ đúng
@@ -27,6 +27,6 @@ EventSeat quản lý vòng đời của một chỗ ngồi từ lúc mở bán �
 
 ## Giới hạn
 
-Dự án mô phỏng thanh toán, chưa tích hợp cổng thu tiền, hoàn tiền hoặc bán lại vé. Hủy giữ chỉ áp dụng trước khi có đơn. Check-in xác nhận chữ ký, sự tồn tại và tình trạng sử dụng vé. Phiên bản này chưa đối chiếu vé với một cổng hoặc khung giờ vào cửa cụ thể.
+Dự án mô phỏng thanh toán, chưa tích hợp cổng thu tiền, hoàn tiền hoặc bán lại vé. Hủy giữ chỉ áp dụng trước khi có đơn. Khung giờ check-in mặc định dùng chung cho các suất, từ 2 giờ trước đến 4 giờ sau khi bắt đầu. Hệ thống chưa phân công nhân viên theo từng cổng vật lý.
 
 Xem [kế hoạch kiểm thử](TEST_PLAN.md), [kết quả theo phiên bản](TEST_RESULTS.md) và [hợp đồng HTTP](API.md).

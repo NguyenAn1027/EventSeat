@@ -14,9 +14,37 @@
     </div>
 </header>
 
+<form method="get" class="form-panel mb-4" id="gate-selection">
+    <label for="gate-show" class="form-label fw-bold">Sự kiện · Suất diễn · Địa điểm</label>
+    <div class="d-flex gap-2 flex-wrap">
+        <select class="form-select flex-fill w-auto" style="min-width:0;max-width:100%" name="showtimeId" id="gate-show" required>
+            <option value="">Chọn suất để mở cổng</option>
+            @foreach (var show in Model.Shows)
+            {
+                <option value="@show.Id" selected="@(show.Id == Model.Selected?.Id)">@show.Title · @VietnamTime.Format(show.StartsAt) · @show.Venue</option>
+            }
+        </select>
+        <button class="btn btn-dark" type="submit">Chọn suất</button>
+    </div>
+    @if (Model.Selected is { } gate)
+    {
+        <p class="mt-3 mb-0"><strong>@gate.Title · @VietnamTime.Format(gate.StartsAt)</strong> · @gate.Venue</p>
+        <small>Giờ vào cửa từ @VietnamTime.Format(gate.StartsAt.AddHours(-2)) đến @VietnamTime.Format(gate.StartsAt.AddHours(4)) (UTC+7)</small>
+    }
+    else
+    {
+        <p class="mt-2 mb-0 muted">@(Model.Shows.Count == 0 ? "Chưa có suất đã công bố." : "Chọn suất diễn trước khi quét hoặc nhập mã vé.")</p>
+    }
+</form>
+
 <div class="row g-4 align-items-start">
     <div class="col-12 col-lg-7">
-        <section class="form-panel">
+        <fieldset class="form-panel" id="gate-controls" disabled="@(Model.Selected is null)">
+            @if (Model.AllowDemo && Model.Selected is not null)
+            {
+                <label class="mb-3"><input type="checkbox" id="gate-demo" form="gate-form" name="demo" value="true" checked="@Model.Demo" />
+                    Thử ngoài giờ (Development) · Vẫn ghi nhận vé đã dùng</label>
+            }
             <div id="scanner" hidden>
                 <div class="scan-window">
                     <video playsinline muted id="gate-video" aria-label="Hình ảnh camera"></video>
@@ -31,6 +59,7 @@
             </div>
             <h2 class="mb-3">Nhập mã thủ công</h2>
             <form id="gate-form" method="post" asp-action="Index">
+                <input type="hidden" name="showtimeId" value="@Model.Selected?.Id" />
                 @Html.AntiForgeryToken()
                 <div class="mb-3">
                     <label for="qr-code" class="form-label">Chuỗi mã QR</label>
@@ -38,10 +67,10 @@
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="submit" class="btn btn-lime">Xác thực &amp; Check-in</button>
-                    <a class="btn btn-outline-dark" asp-action="Index">Xóa</a>
+                    <a class="btn btn-outline-dark" asp-action="Index" asp-route-showtimeId="@Model.Selected?.Id">Xóa</a>
                 </div>
             </form>
-        </section>
+        </fieldset>
     </div>
 
     <div class="col-12 col-lg-5" id="gate-readout" aria-live="polite" data-status="@Model.Result?.Status">
@@ -50,9 +79,9 @@
             var alertClass = res.Success ? "alert-success" : "alert-danger";
             <section class="alert @alertClass p-4 rounded-4" role="status">
                 <h2 class="h5 fw-bold mb-2">
-                    @(res.Success ? "✓ Hợp lệ — Cho phép vào cửa" : res.Status == "already_used" ? "⚠ Vé đã được sử dụng" : "✕ Vé không hợp lệ")
+                    @(res.Success ? "✓ Hợp lệ — Cho phép vào cửa" : res.Status == "already_used" ? "⚠ Vé đã được sử dụng" : res.Message)
                 </h2>
-                <p class="mb-2">@res.Message</p>
+                @if (res.TicketId.HasValue) { <p class="mb-2">@res.Message</p> }
                 @if (res.TicketId is { } tid)
                 {
                     <hr />
@@ -91,7 +120,7 @@
             </section>
         }
         <section class="showtimes mt-3">
-            <h2>Vừa qua cổng</h2>
+            <h2>Vừa qua cổng · Suất này</h2>
             @if (Model.Recent.Count == 0) { <p class="muted">Chưa có vé nào được check-in.</p> }
             @foreach (var entry in Model.Recent)
             {

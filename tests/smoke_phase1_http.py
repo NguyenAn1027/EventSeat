@@ -83,7 +83,7 @@ def create_event(base, admin, form, fields):
 
 
 def showtime_fields(form):
-    start = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))) + datetime.timedelta(days=30)
+    start = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))) + datetime.timedelta(minutes=90)
     close = start - datetime.timedelta(hours=1)
     return {
         "Id": HiddenInputs(form).fields["Id"],
@@ -160,7 +160,7 @@ def check_tickets(base, guest, user, admin, other, order_path, require_qr):
     return path, png
 
 
-def check_admin_tools(base, guest, user, admin, ticket_path, png):
+def check_admin_tools(base, guest, user, admin, ticket_path, png, show_id):
     gate = "/admin/checkin"
     lab = "/admin/stress-lab"
     for path in (gate, lab):
@@ -176,8 +176,11 @@ def check_admin_tools(base, guest, user, admin, ticket_path, png):
 
     if png is not None:
         code, _ = request(user, base, ticket_path + "/qr-payload", 200)
+        request(admin, base, gate, 400, {TOKEN: HiddenInputs(page).fields[TOKEN], "code": code})
+        wrong, _ = post(admin, base, gate, 200, page, code=code, showtimeId="40000000-0000-0000-0000-000000000001")
+        require('data-status="wrong_event"' in wrong, "a different event accepted this ticket")
         for expected in ("ok", "already_used"):
-            page, _ = post(admin, base, gate, 200, page, code=code)
+            page, _ = post(admin, base, gate, 200, page, code=code, showtimeId=show_id)
             require(f'data-status="{expected}"' in page, f"check-in did not report {expected}")
 
 
@@ -360,7 +363,7 @@ def main():
     checks.append("Checkout is atomic and replayable, and order details are restricted to Owner or Admin")
     ticket_path, png = check_tickets(base, guest, user, admin, other, order_path,
                                     args.require_qr or args.record_persistence)
-    check_admin_tools(base, guest, user, admin, ticket_path, png)
+    check_admin_tools(base, guest, user, admin, ticket_path, png, show_id)
     checks.append("Check-in and Live Monitor require Admin and render their controls")
     if png is not None:
         checks.append("The issued QR is accepted once and rejected on the second check-in")

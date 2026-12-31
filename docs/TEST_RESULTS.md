@@ -2,7 +2,7 @@
 
 ## Live Monitor, đồng bộ ghế và check-in
 
-Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 54 giây, đạt 86/86 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
+Lần chạy Release gần nhất trên PostgreSQL 17 hoàn tất trong 57 giây, đạt 90/90 kiểm thử xUnit, bao gồm kiểm tra quyền kết nối Live Monitor của User và Admin.
 
 Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome với dữ liệu thử. Mỗi yêu cầu phát một thông báo khi bắt đầu và một thông báo khi kết thúc.
 
@@ -17,15 +17,21 @@ Các kết quả dưới đây đến từ đợt kiểm tra riêng trên Chrome
 - Hai phiên độc lập thấy các thay đổi giữ, trả và đặt ghế. Sau khi chủ động đóng WebSocket, phiên quan sát kết nối lại và nhận được thông báo kể cả khi tắt polling. Phiên chặn SignalR vẫn nhận thay đổi qua polling.
 - Camera mô phỏng phát hình QR do EventSeat cấp. Lần đầu trả về `ok`, lần hai trả về `already_used` và số vé đã vào cửa giữ nguyên. Đã kiểm tra tắt camera, từ chối cấp quyền và nhập mã sai. Chưa thử camera vật lý.
 
-## Kiểm tra trước khi đẩy bản sửa HTTP smoke
+## Đợt kiểm tra sơ đồ, hạn mức và soát vé
+
+- Bốn kiểm thử xUnit bổ sung bao phủ lịch mẫu, giới hạn 8 ghế khi hai nhóm rời nhau cùng được yêu cầu, giới hạn tần suất và việc đối chiếu suất, giờ cùng hai lần quét đồng thời.
+- Chrome tạo 60 ghế, áp 3 mức giá, ẩn và hoàn tác, thử vượt 300 ghế, đổi địa điểm, lưu và mở lại. Đã kiểm tra chiều rộng 390 px.
+- Đã xác nhận từ chối vé đến sớm, kiểm tra tùy chọn ngoài giờ ở Development bằng camera mô phỏng và đối chiếu số vé theo suất. Chưa xác minh thiết bị camera vật lý.
+
+## Kiểm tra Compose và HTTP smoke
 
 Đã tái hiện lỗi trên bản cũ khi script tìm lớp CSS `showtime`. Bản sửa kiểm tra liên kết giữa nút chọn suất và API ghế. Kết quả dưới đây đo trên máy phát triển với Docker Compose, PostgreSQL 17 và Python 3.12.10. Cổng HTTP của Compose được đổi sang 5083 để tách khỏi ứng dụng demo.
 
 | Hạng mục | Kết quả |
 |---|---|
-| Release | 0 lỗi, 0 cảnh báo. Đạt 86/86 kiểm thử xUnit. |
+| Release | 0 lỗi, 0 cảnh báo. Đạt 90/90 kiểm thử xUnit. |
 | HTTP cơ bản | Đạt 5/5 nhóm kiểm tra. Chạy lại thành công sau khi đóng bán suất mẫu trong database thử. |
-| HTTP nghiệp vụ | Đạt 13/13 nhóm kiểm tra, gồm tạo suất mới, đặt vé, phân quyền Live Monitor và từ chối check-in lặp. |
+| HTTP nghiệp vụ | Đạt 13/13 nhóm kiểm tra, gồm tạo suất mới, đặt vé, phân quyền Live Monitor, từ chối sai sự kiện và check-in lặp. |
 | Tạo lại container | Sau `docker compose down` và `up --detach --no-build`, đối chiếu SQL khớp tài khoản, đơn, vé và thời điểm check-in. Mã kiểm tra ảnh QR vẫn khớp. |
 | 50 phiên HTTP độc lập | 1 phản hồi 201, 49 phản hồi 409, 0 lỗi 5xx. Đối soát SQL đạt. Xác nhận lần đầu trả 201 và gửi lại trả 200. |
 

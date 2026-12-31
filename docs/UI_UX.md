@@ -30,15 +30,25 @@ Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nh�
 
 [seat-map.js](../src/EventSeat.Web/wwwroot/js/seat-map.js) nhận thông báo SignalR khi ghế được giữ, trả hoặc đặt. Trình duyệt vẫn đối chiếu trạng thái mỗi 4 giây để nhận biết lượt giữ hết hạn hoặc bù khi mất kết nối và cập nhật đồng hồ mỗi giây. Nếu mất phản hồi khi xác nhận, dùng **Gửi lại xác nhận** để kiểm tra kết quả. Khi tải lại trang, chọn lượt giữ còn hạn trong mục **Ghế bạn đang giữ**.
 
+## Thiết kế sơ đồ trong trang quản trị
+
+1. Mở sự kiện nháp, chọn **Thêm suất diễn** và nhập lịch giờ Việt Nam.
+2. Chọn địa điểm mới, nhập tên và địa chỉ. Điền số hàng, số ghế mỗi hàng và giá cơ sở rồi bấm **Tạo sơ đồ mới**. Tổng số ghế tối đa là 300.
+3. Chọn hàng đầu và cuối, bấm **Chọn vùng**, nhập giá và bấm **Áp giá**. Có thể chọn riêng từng ghế. Màu và chú thích thể hiện các mức giá.
+4. **Ẩn ghế** loại ghế khỏi suất. Chọn lại ghế gạch ngang để khôi phục trước khi lưu. Có thể hoàn tác tối đa 20 thao tác. Khi tạo địa điểm mới, chỉ ghế còn hiển thị được tạo trong cơ sở dữ liệu.
+5. Bấm **Lưu suất diễn**. Với địa điểm có sẵn, sơ đồ gốc cố định. Người quản trị có thể chọn một phần ghế và đặt giá khác nhau theo suất. Dữ liệu JSON nâng cao vẫn có thể nhập thủ công.
+
+![Thiết kế các vùng giá theo hàng](images/builder.png)
+
 ## Nhận vé và vào cửa
 
-Sau khi xác nhận, mở chi tiết đơn hoặc **Vé của tôi**. Chọn vé theo ghế. Trong phiên Admin, mở **Check-in → Bật camera** trên localhost hoặc HTTPS rồi đưa QR vào khung. Trình duyệt đọc QR ngay trên thiết bị và gửi chuỗi mã để check-in tự động. Camera tắt sau khi đọc. Chọn **Quét vé tiếp theo** để tiếp tục. Khi không dùng camera, chọn **Sao chép mã check-in** trên vé và dán vào biểu mẫu. Mã có chữ ký khác với ID vé hiển thị trên trang.
+Sau khi xác nhận, mở chi tiết đơn hoặc **Vé của tôi**. Chọn vé theo ghế. Trong phiên Admin, mở **Check-in → chọn suất → Bật camera** trên localhost hoặc HTTPS rồi đưa QR vào khung. Trình duyệt đọc QR ngay trên thiết bị và gửi chuỗi mã để check-in tự động. Camera tắt sau khi đọc. Chọn **Quét vé tiếp theo** để tiếp tục. Khi không dùng camera, chọn **Sao chép mã check-in** trên vé và dán vào biểu mẫu. Mã có chữ ký khác với ID vé hiển thị trên trang.
 
 ![Màn hình Check-in trước khi bật camera, với ô nhập mã và lịch sử vào cửa](images/checkin.png)
 
-Nhân viên đối chiếu tên sự kiện, giờ diễn, ghế và kết quả. Nếu vé đã dùng, trang hiển thị thời điểm sử dụng đầu tiên. Xem [các trạng thái trả về](adr/003-ticketing-qr.md).
+Cổng mở từ 2 giờ trước đến 4 giờ sau giờ diễn. Trong Development, **Thử ngoài giờ** cho phép kiểm tra vé tương lai và vẫn ghi nhận vé đã dùng. Nhân viên đối chiếu tên sự kiện, giờ diễn, ghế và kết quả. Nếu vé đã dùng, trang hiển thị thời điểm sử dụng đầu tiên. Xem [các trạng thái trả về](adr/003-ticketing-qr.md).
 
-Màn hình hiển thị tối đa 5 vé vào cửa gần nhất trên toàn hệ thống. Bộ đếm và lịch sử cập nhật khi tải trang hoặc gửi mã. Nếu trình duyệt từ chối camera, ô nhập thủ công vẫn dùng được.
+Màn hình hiển thị tối đa 5 vé vào cửa gần nhất của suất đang chọn. Bộ đếm và lịch sử cập nhật khi tải trang hoặc gửi mã. Nếu trình duyệt từ chối camera, ô nhập thủ công vẫn dùng được.
 
 ## Quản trị
 

@@ -134,6 +134,8 @@
     function render(state) {
         const holds = state.holds.filter(hold => hold.deadline > performance.now());
         const mine = new Set(holds.flatMap(hold => hold.items.map(seat => seat.seatId)));
+        const remaining = Math.max(0, 8 - mine.size);
+        setText(document.getElementById('seat-quota'), 'Đang giữ ' + mine.size + '/8 ghế · Có thể giữ thêm ' + remaining);
         const unavailable = state.seats.filter(seat =>
             (seat.status !== 'Available' || mine.has(seat.id)) && state.selected.delete(seat.id));
         if (unavailable.length) {
@@ -153,15 +155,17 @@
             }
             if (form || login) {
                 const disabled = !state.ready || state.posting || confirming || Boolean(pending) || mine.has(seat.id)
-                    || seat.status !== 'Available' || (!selected && state.selected.size >= 8);
+                    || seat.status !== 'Available' || (!selected && state.selected.size >= remaining);
                 button.setAttribute('aria-disabled', String(disabled));
                 button.setAttribute('aria-pressed', String(selected));
             } else button.setAttribute('aria-disabled', 'true');
         }
         const selected = state.seats.filter(seat => state.selected.has(seat.id));
         renderReceipt(state, selected);
+        if (selected.length > remaining)
+            setText(message, 'Hãy bỏ bớt ' + (selected.length - remaining) + ' ghế để không vượt giới hạn 8 ghế mỗi suất.');
         if (!form) return;
-        submit.disabled = state.posting || confirming || (!pending && (!state.ready || !selected.length));
+        submit.disabled = state.posting || confirming || (!pending && (!state.ready || !selected.length || selected.length > remaining));
         setText(submit, state.posting ? 'Đang giữ ghế…' : pending ? 'Gửi lại yêu cầu' : selected.length ? 'Giữ ' + selected.length + ' ghế →' : 'Giữ ghế');
         renderHolds(state, holds);
     }

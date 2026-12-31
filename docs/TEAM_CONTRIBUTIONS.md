@@ -14,7 +14,7 @@ Bảng dưới đây tổng hợp các thay đổi đã hợp nhất vào [nhán
 
 ## Các thay đổi sau mốc 4cdefec
 
-Sơ đồ phân vùng theo giá, đồng bộ SignalR, Live Monitor và quét QR bằng camera được bổ sung sau các PR trong bảng. Xem [luồng giao diện](UI_UX.md) và [kết quả kiểm thử](TEST_RESULTS.md) để đối chiếu phạm vi hiện tại.
+Trình tạo sơ đồ, phân vùng giá, giới hạn giữ ghế, lịch mẫu động, đồng bộ SignalR, Live Monitor và soát vé QR theo suất được bổ sung sau các PR trong bảng. Xem [luồng giao diện](UI_UX.md) và [kết quả kiểm thử](TEST_RESULTS.md) để đối chiếu phạm vi hiện tại.
 
 ## Phạm vi ghi nhận
 

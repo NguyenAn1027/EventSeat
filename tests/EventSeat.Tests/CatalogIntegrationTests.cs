@@ -138,6 +138,28 @@ public sealed class CatalogIntegrationTests(DatabaseFixture fixture) : IClassFix
         Assert.Equal(HttpStatusCode.BadRequest, (await fixture.Factory.CreateClient().GetAsync(url)).StatusCode);
 
     [Fact]
+    public async Task DemoScheduleUsesVietnamEveningsAndPreservesExistingTimes()
+    {
+        await using var db = fixture.CreateContext();
+        var before = await db.Showtimes.AsNoTracking().Where(s => s.Event.Status == PublicationStatus.Published)
+            .OrderBy(s => s.StartsAt).ToListAsync();
+        var today = VietnamTime.ToLocal(DateTime.UtcNow).Date;
+        int[] offsets = [7, 14, 21, 30, 45];
+        Assert.Equal(offsets.Length, before.Count);
+        for (var i = 0; i < before.Count; i++)
+        {
+            var local = VietnamTime.ToLocal(before[i].StartsAt);
+            Assert.Equal(19, local.Hour);
+            Assert.InRange((local.Date - today).Days, offsets[i] - 1, offsets[i]);
+            Assert.Equal(before[i].StartsAt.AddMinutes(-30), before[i].SalesCloseAt);
+        }
+        using var scope = fixture.Factory.Services.CreateScope();
+        await DemoSeeder.SeedAsync(scope.ServiceProvider, new ConfigurationBuilder().Build());
+        Assert.Equal(before.Select(s => s.StartsAt), await db.Showtimes.Where(s => s.Event.Status == PublicationStatus.Published)
+            .OrderBy(s => s.StartsAt).Select(s => s.StartsAt).ToArrayAsync());
+    }
+
+    [Fact]
     public async Task SeedCanRunTwiceWithoutDuplicates()
     {
         using var scope = fixture.Factory.Services.CreateScope();

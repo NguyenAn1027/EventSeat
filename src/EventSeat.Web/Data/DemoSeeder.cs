@@ -42,17 +42,20 @@ public static class DemoSeeder
             (DraftId, "Sự kiện nháp", "su-kien-nhap", "Công nghệ", "Dữ liệu kiểm tra: không được xuất hiện trên trang công khai.", PublicationStatus.Draft, 3),
             (WorkshopId, "Workshop Thiết kế UI/UX Thực chiến", "workshop-thiet-ke-ui-ux", "Workshop", "Thực hành xây dựng hệ thống thiết kế và kiểm thử trải nghiệm người dùng cho sản phẩm web.", PublicationStatus.Published, 4),
             (StageId, "Đêm kịch: Ký ức Sài Gòn", "dem-kich-ky-uc-sai-gon", "Sân khấu", "Vở diễn sân khấu đương đại kết hợp ánh sáng và âm thanh sống động.", PublicationStatus.Published, 5),
-            (IndieId, "Liên hoan Âm nhạc Indie 2027", "lien-hoan-am-nhac-indie-2027", "Âm nhạc", "Quy tụ các ban nhạc trẻ với những sáng tác mới và không gian giao lưu ngoài trời.", PublicationStatus.Published, 6)
+            (IndieId, "Liên hoan Âm nhạc Indie", "lien-hoan-am-nhac-indie", "Âm nhạc", "Quy tụ các ban nhạc trẻ với những sáng tác mới và không gian giao lưu ngoài trời.", PublicationStatus.Published, 6)
         };
+        var today = VietnamTime.ToLocal(DateTime.UtcNow).Date;
+        int[] daysAhead = [7, 14, 21, 21, 30, 45]; // Index 3 is the draft.
         foreach (var (id, title, slug, category, description, status, index) in definitions)
         {
             if (await db.Events.AnyAsync(x => x.Id == id)) continue;
             var isFlatPricing = category is "Công nghệ" or "Workshop" or "Hội thảo";
+            var start = VietnamTime.ToUtc(today.AddDays(daysAhead[index - 1]).AddHours(19));
             var showtime = new Showtime
             {
                 Id = Guid.Parse($"40000000-0000-0000-0000-{index:000000000000}"), VenueId = VenueId,
-                StartsAt = new DateTime(2027, 1, 16 + index, 12, 0, 0, DateTimeKind.Utc),
-                SalesCloseAt = new DateTime(2027, 1, 16 + index, 11, 30, 0, DateTimeKind.Utc),
+                StartsAt = start,
+                SalesCloseAt = start.AddMinutes(-30),
                 Seats = seats.Select(s => new ShowtimeSeat { Id = Guid.NewGuid(), VenueId = VenueId, SeatId = s.Id, Label = s.Label, Row = s.Row, Column = s.Column, Price = isFlatPricing ? 250000 : (s.Row <= 2 ? 450000 : s.Row <= 4 ? 300000 : 180000) }).ToList()
             };
             db.Events.Add(new Event { Id = id, Title = title, Slug = slug, Category = category, Description = description, Status = status, Showtimes = [showtime] });

@@ -15,6 +15,7 @@ namespace EventSeat.Web.Controllers;
 public sealed class HoldsController(HoldService holds, ConfirmService confirmations, SeatNotifier notifier) : ControllerBase
 {
     [HttpPost]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("create-hold")]
     [RequestSizeLimit(8192)]
     public async Task<ActionResult<HoldView>> Create(HoldRequest input, CancellationToken ct)
     {

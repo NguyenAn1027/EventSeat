@@ -19,6 +19,7 @@
   <a href="#thử-từ-lúc-chọn-ghế-đến-khi-vào-cửa">Thử đặt vé</a> &nbsp;·&nbsp;
   <a href="#stress-lab">Stress Lab</a> &nbsp;·&nbsp;
   <a href="docs/UI_UX.md">Giao diện</a> &nbsp;·&nbsp;
+  <a href="docs/DIAGRAMS.md">Sơ đồ nghiệp vụ</a> &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md">Kiến trúc</a> &nbsp;·&nbsp;
   <a href="#kiểm-thử-và-tài-liệu">Kiểm thử</a>
 </p>
@@ -31,7 +32,7 @@ Hai người cùng chọn B3, ai sẽ nhận được vé? **Chọn ghế** ch�
 
 | Bước | Trải nghiệm |
 |---|---|
-| Chọn và giữ | Xem sân khấu, vùng giá và tổng tiền cho 1–8 ghế. Khách có thể trả ghế trước khi xác nhận. |
+| Chọn và giữ | Xem sân khấu, vùng giá và tổng tiền cho 1–8 ghế. Mỗi tài khoản giữ tối đa 8 ghế cùng lúc cho mỗi suất, kể cả khi mở nhiều tab. |
 | Xác nhận | Mỗi ghế nhận một vé QR. Gửi lại yêu cầu xác nhận cho cùng lượt giữ trả về đơn đã tạo. |
 | Vào cửa | Admin quét QR bằng camera hoặc dán mã. Vé quét lại hiển thị giờ vào cửa lần đầu. |
 
@@ -71,10 +72,18 @@ Dùng hai cửa sổ trình duyệt có phiên đăng nhập riêng, chẳng h�
 | 1 | Đăng ký tài khoản khách hàng, vào [Sự kiện](http://127.0.0.1:8080/Events) và lọc theo ngày hoặc thể loại. | Danh sách cập nhật tại chỗ. Bản cài mới có 5 sự kiện công khai và 1 bản nháp chỉ Admin thấy. |
 | 2 | Mở cùng suất ở cả hai cửa sổ. Chọn 1–8 ghế và giữ ở cửa sổ đầu. | Cửa sổ đầu có đồng hồ đếm ngược. Cửa sổ thứ hai thấy ghế đang được giữ. |
 | 3 | Xác nhận đơn, mở [Vé của tôi](http://127.0.0.1:8080/my-tickets) rồi chọn một vé. | Mỗi ghế có một vé. Chọn **Sao chép mã check-in** khi đã cấu hình QR. |
-| 4 | Ở cửa sổ thứ hai, đăng nhập Admin và mở [Check-in](http://127.0.0.1:8080/admin/checkin). Quét QR hoặc dán cùng mã hai lần. | Lần đầu ghi nhận giờ vào cửa. Lần thứ hai báo vé đã dùng. |
+| 4 | Ở cửa sổ thứ hai, đăng nhập Admin và mở [Check-in](http://127.0.0.1:8080/admin/checkin). Chọn đúng suất. Nếu thử vé tương lai ở Development, đánh dấu **Thử ngoài giờ**. Quét QR hoặc dán cùng mã hai lần. | Lần đầu ghi nhận giờ vào cửa. Lần thứ hai báo vé đã dùng. |
 | 5 | Mở [Đơn hàng](http://127.0.0.1:8080/admin/orders) và [Dashboard](http://127.0.0.1:8080/admin/dashboard). | Đối chiếu số đơn, số vé và doanh thu theo cùng bộ lọc. Có thể xuất CSV từ danh sách đơn. |
 
-Dữ liệu mẫu dùng lịch cố định vào tháng 1/2027. Nếu đã đóng bán, vào [Quản lý sự kiện](http://127.0.0.1:8080/admin/events), tạo sự kiện nháp, thêm suất tương lai cùng ghế và giá rồi công bố.
+Khi tạo database mới, năm sự kiện công khai diễn lúc 19:00 giờ Việt Nam, sau ngày khởi tạo lần lượt 7, 14, 21, 30 và 45 ngày. Mỗi suất đóng bán trước 30 phút. Chạy lại khởi tạo giữ nguyên lịch cũ và các vé đã phát hành.
+
+## Thiết kế sơ đồ và soát vé
+
+Trong [Quản lý sự kiện](http://127.0.0.1:8080/admin/events), mở một bản nháp → **Thêm suất diễn**. Tạo sơ đồ từ số hàng và cột, chọn vùng để áp giá, ẩn ghế hoặc hoàn tác. Với địa điểm có sẵn, quản trị viên chọn ghế và chỉnh giá trên sơ đồ gốc.
+
+![Tạo 60 ghế với ba vùng giá trong trang quản trị](docs/images/builder.png)
+
+Tại cửa, Admin chọn đúng suất trước khi quét. Cổng mở từ 2 giờ trước đến 4 giờ sau giờ bắt đầu. Vé sai sự kiện, sai suất hoặc ngoài giờ không bị ghi nhận đã dùng. Tùy chọn **Thử ngoài giờ** chỉ có trong Development và vẫn ghi nhận lượt sử dụng thật. Xem [sơ đồ nghiệp vụ](docs/DIAGRAMS.md).
 
 ## Stress Lab
 
@@ -88,7 +97,7 @@ Stress Lab chạy nhiều giao dịch từ một phiên Admin. Xem [kế hoạch
 
 ## Kiểm thử và tài liệu
 
-Bản Release trên máy phát triển đạt **86/86 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
+Bản Release trên máy phát triển đạt **90/90 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
 
 | Nội dung | Tài liệu |
 |---|---|

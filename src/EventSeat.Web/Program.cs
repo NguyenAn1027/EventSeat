@@ -1,4 +1,6 @@
 using System.Net;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
 using EventSeat.Web.Controllers;
 using EventSeat.Web.Data;
 using EventSeat.Web.Modules.Accounts;
@@ -55,6 +57,21 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<AdminCatalogService>();
 builder.Services.AddScoped<AdminOrdersService>();
 builder.Services.AddScoped<StressLabService>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddPolicy("create-hold", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier)!, _ => new FixedWindowRateLimiterOptions
+        {
+            Window = TimeSpan.FromMinutes(1), PermitLimit = 30, QueueLimit = 0
+        }));
+    options.OnRejected = async (rejection, _) =>
+    {
+        if (rejection.Lease.TryGetMetadata(MetadataName.RetryAfter, out var delay))
+            rejection.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(delay.TotalSeconds)).ToString();
+        await HoldErrorsAttribute.WriteAsync(rejection.HttpContext, 429, "HOLD_RATE_LIMIT",
+            "Bạn đã gửi quá nhiều yêu cầu giữ ghế. Vui lòng thử lại sau một phút.");
+    };
+});
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<SeatNotifier>();
 builder.Services.AddScoped<HoldService>();
@@ -98,6 +115,7 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapHub<SeatHub>("/live/seats");
 app.MapHub<MonitorHub>("/live/monitor");
 app.MapGet("/health/live", () => Results.Ok(new { status = "alive" }));

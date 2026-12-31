@@ -53,6 +53,8 @@
         const submit = form.querySelector('button');
         submit.disabled = true;
         status.textContent = 'Đang xác thực vé…';
+        get('gate-show').disabled = true;
+        get('gate-selection').querySelector('button').disabled = true;
         const data = new FormData(form);
         data.set('code', code);
         get('qr-code').value = '';
@@ -74,6 +76,8 @@
             busy = false;
             start.textContent = 'Quét vé tiếp theo';
             start.disabled = !supported;
+            get('gate-show').disabled = false;
+            get('gate-selection').querySelector('button').disabled = false;
             submit.disabled = false;
         }
     }
@@ -103,6 +107,13 @@
             status.textContent = 'Không đọc được hình ảnh. Thử mở lại camera hoặc nhập mã thủ công.';
         }
     }
+    get('gate-show').addEventListener('change', () => {
+        closeCamera();
+        get('gate-controls').disabled = true;
+        get('gate-readout').hidden = true;
+        get('gate-total').hidden = true;
+        get('gate-selection').requestSubmit();
+    });
     start.onclick = async () => {
         soundOn();
         resetResult();

@@ -367,6 +367,48 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
         await Problem(after, HttpStatusCode.NotFound, "SHOWTIME_NOT_FOUND");
     }
 
+    [Fact]
+    public async Task HoldRateLimitIsScopedToTheAccount()
+    {
+        var show = await CreateShowtime();
+        using var user = await SignIn(show);
+        var key = Guid.NewGuid();
+        for (var i = 0; i < 30; i++)
+        {
+            using var replay = await Post(user, show, key, show.Seats[0]);
+            Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        }
+        using var blocked = await Post(user, show, Guid.NewGuid(), show.Seats[1]);
+        await Problem(blocked, HttpStatusCode.TooManyRequests, "HOLD_RATE_LIMIT");
+        Assert.NotNull(blocked.Headers.RetryAfter);
+        Assert.Single(await Current(user, show));
+        using var other = await SignIn(show);
+        using var allowed = await Post(other, show, Guid.NewGuid(), show.Seats[1]);
+        await ReadHold(allowed);
+    }
+
+    [Fact]
+    public async Task ConcurrentDisjointHoldsShareOneQuotaPerAccountAndShowtime()
+    {
+        var show = await CreateShowtime(10);
+        using var buyer = await SignIn(show);
+        var results = await Task.WhenAll(Post(buyer, show, Guid.NewGuid(), show.Seats[..5]),
+            Post(buyer, show, Guid.NewGuid(), show.Seats[5..]));
+        using var rejected = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+        await Problem(rejected, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
+        using var accepted = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
+        var held = await ReadHold(accepted);
+        var spare = show.Seats.Except(held.Items.Select(i => i.SeatId)).ToArray();
+        using var topUp = await Post(buyer, show, Guid.NewGuid(), spare[..3]);
+        await ReadHold(topUp);
+        using var ninth = await Post(buyer, show, Guid.NewGuid(), spare[3]);
+        await Problem(ninth, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
+        Assert.Equal(8, (await Current(buyer, show)).Sum(h => h.Items.Count));
+        var other = await CreateShowtime();
+        using var separate = await Post(buyer, other, Guid.NewGuid(), other.Seats[0]);
+        await ReadHold(separate);
+    }
+
     private async Task<Sample> CreateShowtime(int count = 3, TimeSpan? closesIn = null)
     {
         await using var db = fixture.CreateContext();

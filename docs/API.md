@@ -28,6 +28,8 @@ Người dùng đã đăng nhập xem hồ sơ tại `GET /Identity/Account/Prof
 
 Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại). Tài khoản chỉ có vai trò `User` nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất. Mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published cho sửa tên, slug, thể loại, mô tả. Khóa giờ, địa điểm, ghế và giá. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
 
+Admin lấy hình học ghế bằng `GET /admin/events/{eventId}/showtimes/venue-seats?venueId=...`. Mỗi phần tử gồm `label`, `row` và `column`. Trình tạo ghế gửi `SeatsJson` khi lưu. Máy chủ kiểm tra lại tọa độ, mã, giá, giới hạn 300 ghế và trạng thái nháp.
+
 ## Sơ đồ và giữ ghế
 
 | Phương thức và đường dẫn | Quyền | Kết quả |
@@ -48,7 +50,8 @@ Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng
 | 401 | `AUTH_REQUIRED` |
 | 403 | `USER_ROLE_REQUIRED` |
 | 404 | `SHOWTIME_NOT_FOUND` |
-| 409 | `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+| 429 | `HOLD_RATE_LIMIT` khi vượt 30 yêu cầu tạo lượt giữ mỗi phút trên một tài khoản trong một tiến trình. Xem `Retry-After`. |
+| 409 | `HOLD_LIMIT_EXCEEDED` nếu tổng đang giữ của tài khoản cho suất vượt 8, `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
 | 503 | `DATABASE_UNAVAILABLE`. Gửi lại với cùng idempotency key. |
 
 Mỗi phần tử từ `current` có cùng cấu trúc với phản hồi POST. Trang chi tiết đọc lại `current` để khôi phục `holdId` hợp lệ trong URL. Khi URL thiếu ID hoặc hold không còn hiệu lực, người dùng chọn trong danh sách hold còn hạn của tài khoản. Đọc lại trạng thái và đổi tab giữ nguyên expiry.
@@ -107,8 +110,8 @@ Các đường dẫn sau yêu cầu Admin. Các biểu mẫu POST dùng token ch
 | Phương thức và đường dẫn | Đầu vào | Kết quả |
 |---|---|---|
 | `GET /admin/orders/export` | Bộ lọc sự kiện, suất và ngày như danh sách đơn | Tệp CSV UTF-8, tối đa 5.000 đơn, tên `eventseat-orders-YYYYMMDD.csv` |
-| `GET /admin/checkin` | Không có | Biểu mẫu, bộ đếm và tối đa 5 lượt vào cửa gần nhất |
-| `POST /admin/checkin` | `code` là chuỗi có chữ ký | Trang HTML hiển thị `ok`, `already_used`, `invalid` hoặc `not_found` theo kết quả xử lý |
+| `GET /admin/checkin` | `showtimeId` tùy chọn | Chọn suất đã công bố, hiển thị bộ đếm và 5 lượt gần nhất của suất đó |
+| `POST /admin/checkin` | `showtimeId`, `code`, `demo` tùy chọn | HTML có `data-status` theo [kết quả quét](adr/003-ticketing-qr.md). Thiếu suất trả 400, suất không công bố trả 404, bật demo ngoài Development trả 403. |
 | `GET /admin/stress-lab` | Không có | Danh sách sự kiện và suất mở bán. Sơ đồ được tải theo suất từ API ghế. |
 | `POST /admin/stress-lab` | Biểu mẫu có token, `seatId`, `runId` (GUID tùy chọn cho Live Monitor), `requestCount` thuộc 10, 25, 50, 100 (mặc định 50) | JSON gồm `label` và `report`. Trả 400 khi tham số sai, 409 nếu ghế không khả dụng hoặc có lượt thử khác đang chạy, 503 nếu không thể hoàn tất. |
 

@@ -10,6 +10,8 @@
 
 Một con trỏ còn lưu sau khi hết hạn không khiến ghế bị giữ vĩnh viễn. Giao dịch tiếp theo có thể nhận lại ghế. Trình duyệt dùng thông tin chủ lượt giữ để hiển thị “Tôi đang giữ”.
 
+Hai yêu cầu có thể chọn các nhóm ghế rời nhau. Vì vậy thao tác tạo giữ dùng thêm một khóa giao dịch trên cặp tài khoản và suất. Sau khi nhận khóa, câu lệnh mới đếm các ghế có con trỏ giữ của tài khoản còn hạn. Nếu cộng nhóm mới vượt 8, giao dịch trả `409 HOLD_LIMIT_EXCEEDED`. Ghế đã trả, đã đặt hoặc hết hạn không chiếm hạn mức.
+
 ## Khi hai người cùng chọn ghế A1
 
 ```mermaid
@@ -32,7 +34,7 @@ Ví dụ giả định A lấy khóa trước và hoàn tất giao dịch. Nếu
 
 | Thao tác | Các bước trong giao dịch |
 |---|---|
-| Tạo lượt giữ | Khóa chia sẻ sự kiện và suất bằng `FOR SHARE`. Khóa các dòng ghế bằng `ORDER BY "Id" FOR UPDATE`. Đọc `clock_timestamp()` sau khi có khóa, kiểm tra trạng thái bán, vé và lượt giữ còn hạn. Ghi `SeatHolds`, `HoldItems`, giá và con trỏ ghế. |
+| Tạo lượt giữ | Khóa chia sẻ sự kiện và suất bằng `FOR SHARE`. Khóa các dòng ghế bằng `ORDER BY "Id" FOR UPDATE`. Lấy khóa giao dịch `pg_advisory_xact_lock` theo tài khoản và suất. Đọc `clock_timestamp()` sau khi có khóa, kiểm tra trạng thái bán, vé và số ghế đang giữ. Ghi `SeatHolds`, `HoldItems`, giá và con trỏ ghế. |
 | Xác nhận | Khóa sự kiện, suất, lượt giữ rồi danh sách ghế. Nếu đã có đơn của chủ lượt giữ, trả lại kết quả đó. Khi tạo đơn mới, kiểm tra hạn và từng con trỏ, cộng giá từ `HoldItems`, ghi đơn, phát vé và xóa con trỏ trong cùng giao dịch. |
 | Hủy giữ | Khóa lượt giữ, kiểm tra chủ sở hữu và từ chối nếu đã có đơn. Chỉ xóa con trỏ còn trỏ tới lượt đó. Rút hạn về thời điểm hiện tại nếu lượt giữ còn hiệu lực. |
 

@@ -23,7 +23,7 @@ python tests/smoke_http.py http://127.0.0.1:8080
 python tests/smoke_phase1_http.py http://127.0.0.1:8080 --require-qr
 ```
 
-[Smoke cơ bản](../tests/smoke_http.py) kiểm tra trang chi tiết theo hai trạng thái của lịch cố định. Nếu còn mở bán, mỗi nút chọn suất phải trỏ tới đúng API ghế của suất đó. Nếu đã đóng bán, trang phải hiện thông báo hết suất. [Smoke nghiệp vụ](../tests/smoke_phase1_http.py) luôn tạo một suất tương lai nên chỉ chấp nhận sơ đồ đang mở. Cả hai dùng [BookingPage](../tests/smoke_support.py) để đọc HTML mà không phụ thuộc tên lớp CSS.
+[Smoke cơ bản](../tests/smoke_http.py) kiểm tra trang chi tiết theo hai trạng thái của lịch mẫu. Nếu còn mở bán, mỗi nút chọn suất phải trỏ tới đúng API ghế của suất đó. Nếu đã đóng bán, trang phải hiện thông báo hết suất. [Smoke nghiệp vụ](../tests/smoke_phase1_http.py) luôn tạo một suất tương lai nên chỉ chấp nhận sơ đồ đang mở. Cả hai dùng [BookingPage](../tests/smoke_support.py) để đọc HTML mà không phụ thuộc tên lớp CSS.
 
 Smoke nghiệp vụ còn kiểm tra quyền truy cập và các thành phần chính của Live Monitor và Check-in. Khi có QR, script dùng vé vừa tạo để gửi mã hai lần và kiểm tra lần thứ hai bị từ chối. Kiểm tra camera và cập nhật trực tiếp trên trình duyệt được mô tả ở mục 3.
 
@@ -43,8 +43,18 @@ Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực t�
 | F06 | Xác nhận 2 ghế và gửi lại yêu cầu | Một đơn, đúng 2 vé và tổng tiền khớp giá lúc giữ. |
 | F07 | Mở vé bằng chủ vé, Admin rồi một User khác | Hai phiên đầu đọc được vé. User khác nhận 404 khi lấy chi tiết hoặc mã check-in. |
 | F08 | Lọc dashboard và xuất CSV cùng khoảng ngày | Số liệu khớp với các đơn tương ứng. File giới hạn 5.000 đơn. |
-| F09 | Dán mã hợp lệ hai lần rồi thử mã sai | Lần đầu thành công, lần sau báo đã dùng và giữ nguyên giờ vào. Mã sai không làm tăng bộ đếm. |
+| F09 | Chọn suất đang mở cổng, dán mã hợp lệ hai lần rồi thử mã sai | Lần đầu thành công, lần sau báo đã dùng và giữ nguyên giờ vào. Mã sai không làm tăng bộ đếm. |
 | F10 | Chọn ghế trống trên database thử, chạy Stress Lab với 50 giao dịch | Một giao dịch giữ thành công, các giao dịch còn lại báo xung đột. Kiểm tra ghế được trả sau khi thử. |
+
+### Kiểm tra sơ đồ, hạn mức và cổng
+
+| Tình huống | Kỳ vọng |
+|---|---|
+| Tạo 6 hàng × 10 ghế, áp giá cho A–B, ẩn và hoàn tác, lưu rồi mở lại | Mã, vị trí và giá khớp. Không cho tạo 31 × 10 ghế. Địa điểm cũ giữ nguyên vị trí. |
+| Hai yêu cầu cùng tài khoản và suất, mỗi yêu cầu 5 ghế khác nhau | Một lượt thành công. Lượt còn lại trả 409. Giữ thêm 3 ghế được, ghế thứ 9 bị từ chối. |
+| Gửi yêu cầu tạo giữ thứ 31 trong một phút | Nhận 429 và `Retry-After`. Tài khoản khác vẫn giữ ghế được. |
+| Đưa vé sai sự kiện, sai suất, quá sớm hoặc quá muộn | Không cập nhật `CheckedInAt`. Khi hai cổng quét cùng vé đúng giờ, đúng một cổng nhận `ok`. |
+| Khởi tạo database mới rồi chạy lại | Năm lịch công khai vào 19 giờ Việt Nam trong tương lai, giữ nguyên khi khởi tạo lại. |
 
 ### Kiểm tra khi kết nối hoặc quyền thiết bị thay đổi
 
@@ -52,7 +62,7 @@ Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực t�
 |---|---|---|
 | F04–F05 · SignalR | Mở cùng suất ở hai phiên, giữ rồi trả ghế và đặt lại. Ngắt WebSocket ở phiên quan sát, chờ kết nối lại và lặp lại. | Phiên quan sát cập nhật đúng ghế mà không tải lại trang. Đổi suất rồi quay lại vẫn nhận trạng thái đúng. |
 | F04 · Dự phòng | Chặn riêng `signalr.min.js`, tải lại trang và để tab hiển thị. | Sơ đồ đối chiếu trạng thái qua HTTP sau mỗi 4 giây. |
-| F09 · Camera | Dùng localhost hoặc HTTPS. Thử từ chối quyền, sau đó cấp quyền và quét vé thử hai lần. | Nhập tay được khi từ chối. Camera dừng sau khi đọc. Hai lần gửi trả `ok` rồi `already_used`. Tổng số vé đã vào cửa chỉ tăng một. |
+| F09 · Camera | Chọn đúng suất trên localhost hoặc HTTPS. Thử từ chối quyền, sau đó cấp quyền và quét vé thử hai lần. | Nhập tay được khi từ chối. Camera dừng sau khi đọc. Hai lần gửi trả `ok` rồi `already_used`. Tổng số vé đã vào cửa chỉ tăng một. |
 | F10 · Live Monitor | Chọn từng ô, mở lịch sử và xuất CSV sau bốn mức tải trong một tab mới. Chạy thêm một lượt khi chặn SignalR. | Có 185 dòng yêu cầu ngoài tiêu đề CSV. Khi mất SignalR, kết quả cuối vẫn khớp báo cáo POST. |
 
 ## 4. Hai cách kiểm tra tranh chấp

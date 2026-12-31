@@ -124,6 +124,51 @@ public sealed partial class HoldIntegrationTests
         Assert.Equal(OrderStatus.Confirmed, (await db.Orders.FindAsync(order.OrderId))!.Status);
     }
 
+    [Fact]
+    public async Task CheckInRequiresCorrectShowAndTimeAndAdmitsOnceAcrossGates()
+    {
+        var show = await CreateShowtime();
+        var other = await CreateShowtime();
+        await using var app = TicketApp(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        using var owner = await SignIn(show, app: app);
+        using var admin = await SignIn(show, AccountRoles.Admin, app: app);
+        var (order, _) = await BuyTickets(owner, show, show.Seats[0]);
+        var path = Assert.Single(TicketLinks(await owner.Client.GetStringAsync($"/orders/{order.OrderId:D}")));
+        var code = await owner.Client.GetStringAsync(path + "/qr-payload");
+        await using var db = fixture.CreateContext();
+        var sameEvent = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        db.Showtimes.Add(new EventSeat.Web.Modules.Catalog.Showtime
+        {
+            Id = sameEvent, EventId = show.EventId, VenueId = EventSeat.Web.Data.DemoSeeder.VenueId,
+            StartsAt = now.AddDays(2), SalesCloseAt = now.AddDays(1)
+        });
+        await db.SaveChangesAsync();
+        async Task<string> Scan(Guid id, bool demo = false)
+        {
+            using var response = await admin.Client.PostAsync("/admin/checkin", new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["showtimeId"] = id.ToString(), ["code"] = code,
+                    ["demo"] = demo.ToString(), ["__RequestVerificationToken"] = admin.Token }));
+            if (demo) { Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode); return ""; }
+            response.EnsureSuccessStatusCode();
+            return Regex.Match(await response.Content.ReadAsStringAsync(), "data-status=\\\"([a-z_]+)\\\"").Groups[1].Value;
+        }
+        await Scan(show.Id, true);
+        Assert.Equal("wrong_event", await Scan(other.Id));
+        Assert.Equal("wrong_showtime", await Scan(sameEvent));
+        Assert.Equal("too_early", await Scan(show.Id));
+        var target = db.Showtimes.Where(s => s.Id == show.Id);
+        await target.ExecuteUpdateAsync(s => s.SetProperty(x => x.SalesCloseAt, now.AddHours(-6))
+            .SetProperty(x => x.StartsAt, now.AddHours(-5)));
+        Assert.Equal("closed", await Scan(show.Id));
+        Assert.Null((await db.Tickets.AsNoTracking().SingleAsync(t => t.OrderId == order.OrderId)).CheckedInAt);
+        await target.ExecuteUpdateAsync(s => s.SetProperty(x => x.StartsAt, now));
+        var results = await Task.WhenAll(Scan(show.Id), Scan(show.Id));
+        Assert.Equal(new[] { "already_used", "ok" }, results.Order());
+        var otherPage = await admin.Client.GetStringAsync($"/admin/checkin?showtimeId={sameEvent}");
+        Assert.DoesNotContain("class=\\\"gate-entry\\\"", otherPage);
+    }
+
     private WebApplicationFactory<Program> TicketApp(string key) =>
         fixture.Factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?>
