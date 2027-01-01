@@ -26,7 +26,7 @@ Trang chi tiết đặt lịch diễn, địa điểm và mức giá cạnh ph�
 | Người khác giữ | Ghế đang thuộc lượt giữ của một tài khoản khác. |
 | Đã đặt | Vé đã được phát hành cho ghế này. |
 
-Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nhập tài khoản User, chọn tối đa 8 ghế và nhấn **Giữ ghế**. Kiểm tra tổng tiền cùng thời gian còn lại. Chọn **Hủy giữ ghế** nếu muốn trả ghế.
+Khách chưa đăng nhập có thể xem sơ đồ. Để đặt vé, đăng nhập tài khoản User, xem số vé đã mua và ghế đang giữ, chọn trong hạn mức còn lại (mặc định 4 ghế mỗi tài khoản cho một suất) và nhấn **Giữ ghế**. Kiểm tra tổng tiền cùng thời gian còn lại. Chọn **Hủy giữ ghế** nếu muốn trả ghế.
 
 [seat-map.js](../src/EventSeat.Web/wwwroot/js/seat-map.js) nhận thông báo SignalR khi ghế được giữ, trả hoặc đặt. Trình duyệt vẫn đối chiếu trạng thái mỗi 4 giây để nhận biết lượt giữ hết hạn hoặc bù khi mất kết nối và cập nhật đồng hồ mỗi giây. Nếu mất phản hồi khi xác nhận, dùng **Gửi lại xác nhận** để kiểm tra kết quả. Khi tải lại trang, chọn lượt giữ còn hạn trong mục **Ghế bạn đang giữ**.
 

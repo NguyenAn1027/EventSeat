@@ -93,7 +93,7 @@
                         }
                     </div>
                     <p id="seat-selection-summary" class="visually-hidden" aria-live="polite"></p>
-                    <p class="seat-limit">Chọn tối đa 8 ghế · Giữ chỗ tối đa 5 phút</p>
+                    <p class="seat-limit">Tối đa <span id="seat-limit-value">@Model.SeatLimit</span> ghế/tài khoản/suất · Giữ chỗ tối đa 10 phút</p>
                     <p id="seat-hold-message" class="seat-hold-message" role="status"></p>
                 </div>
                 @if (canHoldSeats)

@@ -72,3 +72,10 @@ dist/
 /docs/evidence/
 /docs/REVIEW_*.md
 *.trx
+
+# Local presentation files (also ignore accidental copies at their former paths)
+/compose.showcase.yaml
+/scripts/start-showcase.ps1
+/src/EventSeat.Web/Data/ShowcaseSeeder.cs
+/tests/EventSeat.Tests/ShowcaseTests.cs
+/docs/DEMO_DATA.md

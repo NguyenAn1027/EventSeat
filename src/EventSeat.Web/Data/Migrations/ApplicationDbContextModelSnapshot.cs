@@ -140,7 +140,7 @@ namespace EventSeat.Web.Data.Migrations
 
                     b.ToTable("SeatHolds", t =>
                         {
-                            t.HasCheckConstraint("CK_SeatHold_Expiry", "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '5 minutes'");
+                            t.HasCheckConstraint("CK_SeatHold_Expiry", "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '10 minutes'");
                         });
                 });
 
@@ -212,7 +212,15 @@ namespace EventSeat.Web.Data.Migrations
 
                     b.HasIndex("Status", "Category");
 
-                    b.ToTable("Events");
+                    b.Property<int>("SeatLimit")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(4);
+
+                    b.ToTable("Events", t =>
+                        {
+                            t.HasCheckConstraint("CK_Events_SeatLimit", "\"SeatLimit\" IN (2, 4, 6, 8)");
+                        });
                 });
 
             modelBuilder.Entity("EventSeat.Web.Modules.Catalog.Seat", b =>

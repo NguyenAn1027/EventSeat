@@ -30,6 +30,8 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
         b.HasDbFunction(() => StatementTimestamp()).HasName("statement_timestamp").IsBuiltIn();
         b.Entity<Event>(e =>
         {
+            e.Property(x => x.SeatLimit).HasDefaultValue(Event.DefaultSeatLimit);
+            e.ToTable("Events", t => t.HasCheckConstraint("CK_Events_SeatLimit", "\"SeatLimit\" IN (2, 4, 6, 8)"));
             e.HasIndex(x => x.Slug).IsUnique();
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.HasIndex(x => new { x.Status, x.Category });
@@ -73,7 +75,7 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             e.HasIndex(x => new { x.UserId, x.ShowtimeId, x.ExpiresAt });
             e.HasIndex(x => x.ExpiresAt);
             e.ToTable(t => t.HasCheckConstraint("CK_SeatHold_Expiry",
-                "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '5 minutes'"));
+                "\"ExpiresAt\" > \"CreatedAt\" AND \"ExpiresAt\" <= \"CreatedAt\" + interval '10 minutes'"));
         });
         b.Entity<HoldItem>(e =>
         {

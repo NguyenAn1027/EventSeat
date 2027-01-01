@@ -40,6 +40,17 @@ else
         </div>
     </div>
     <div class="mb-3">
+        <label asp-for="SeatLimit" class="form-label"></label>
+        <select asp-for="SeatLimit" class="form-select" aria-describedby="limit-help">
+            @foreach (var limit in new[] { 2, 4, 6, 8 })
+            {
+                <option value="@limit">@limit ghế</option>
+            }
+        </select>
+        <p id="limit-help" class="form-text">Tính cả vé đã mua và ghế đang giữ. Thay đổi áp dụng cho lượt giữ mới, không hủy vé hoặc lượt giữ hiện có.</p>
+        <span asp-validation-for="SeatLimit" class="text-danger"></span>
+    </div>
+    <div class="mb-3">
         <label asp-for="Description" class="form-label"></label>
         <textarea asp-for="Description" class="form-control" rows="5" maxlength="4000"></textarea>
         <span asp-validation-for="Description" class="text-danger"></span>

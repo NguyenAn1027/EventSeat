@@ -57,13 +57,15 @@ public sealed class HoldService(IDbContextFactory<ApplicationDbContext> contexts
         if (rejected.Length > 0)
             throw new HoldRuleException(409, "SEAT_UNAVAILABLE", "Một hoặc nhiều ghế không còn khả dụng cho suất này.", rejected);
 
-        var held = await db.ShowtimeSeats.CountAsync(s => s.ShowtimeId == showtimeId
-            && s.ActiveHold != null && s.ActiveHold.UserId == userId && s.ActiveHold.ExpiresAt > decision, ct);
-        if (held + seatIds.Length > 8)
+        // One statement sees either a live hold or its confirmed ticket during concurrent checkout.
+        var used = await db.ShowtimeSeats.CountAsync(s => s.ShowtimeId == showtimeId
+            && ((s.ActiveHold != null && s.ActiveHold.UserId == userId && s.ActiveHold.ExpiresAt > decision)
+                || db.Tickets.Any(t => t.ShowtimeSeatId == s.Id && t.Order.UserId == userId)), ct);
+        if (used + seatIds.Length > item.SeatLimit)
             throw new HoldRuleException(409, "HOLD_LIMIT_EXCEEDED",
-                $"Bạn đang giữ {held} ghế. Mỗi tài khoản chỉ được giữ tối đa 8 ghế cho một suất.");
+                $"Bạn đã mua hoặc đang giữ {used} ghế. Mỗi tài khoản được tối đa {item.SeatLimit} ghế cho suất này.");
 
-        var maximumExpiry = decision.AddMinutes(5);
+        var maximumExpiry = decision.AddMinutes(10);
         var hold = new SeatHold
         {
             Id = Guid.NewGuid(),

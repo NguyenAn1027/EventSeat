@@ -1,5 +1,13 @@
 # Kết quả kiểm thử EventSeat
 
+## Hạn mức ghế và thời gian giữ · 01/01/2027
+
+- Build Release trên Windows với PostgreSQL 17 đạt 0 lỗi, 0 cảnh báo. Cả 98 kiểm thử xUnit đều đạt, không bỏ qua ca nào.
+- Kiểm thử các mức 2, 4, 6 và 8 ghế, từ chối cấu hình sai, xử lý yêu cầu đồng thời và tính cả vé đã mua lẫn ghế đang giữ trên từng suất. Lượt giữ mới kéo dài tối đa 10 phút và kết thúc sớm khi suất đóng bán.
+- Docker Compose chạy trên bản sao chỉ gồm các file dự kiến đưa lên GitHub. Đạt 5/5 nhóm HTTP cơ bản và 11/11 nhóm nghiệp vụ có QR. Sau khi tạo lại container với cùng volume và khóa ký, đơn hàng, vé và mã QR vẫn khớp.
+
+Các kết quả trên được chạy tại máy phát triển. Xem [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) để kiểm tra từng commit đã push.
+
 ## Kiểm tra local ngày 31/12/2026
 
 Bản Release trên Windows, .NET SDK 10.0.403 và PostgreSQL 17. Các lần thử ghi dữ liệu dùng cơ sở dữ liệu riêng. Kết quả này chưa xác nhận trạng thái GitHub Actions của các thay đổi local.

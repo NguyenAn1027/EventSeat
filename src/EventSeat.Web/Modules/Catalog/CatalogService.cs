@@ -7,7 +7,7 @@ public sealed record EventCard(Guid Id, string Title, string Category, DateTime?
 public sealed record EventListPage(IReadOnlyList<EventCard> Items, string Query, string Category, int Page, bool HasNext);
 public sealed record CatalogIndex(EventListPage Results, IReadOnlyList<string> Categories);
 public sealed record SeatMapEntry(Guid Id, string Label, int Row, int Column, decimal Price, string Status);
-public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Seats, bool SalesPaused);
+public sealed record SeatMap(DateTime ServerNow, IReadOnlyList<SeatMapEntry> Seats, bool SalesPaused, int SeatLimit, int Purchased);
 
 public sealed class CatalogService(ApplicationDbContext db)
 {
@@ -72,7 +72,7 @@ public sealed class CatalogService(ApplicationDbContext db)
             .SingleOrDefaultAsync(e => e.Id == id && (e.Status == PublicationStatus.Published || e.Status == PublicationStatus.SalesPaused), ct);
     }
 
-    public Task<SeatMap?> ReadSeatMapAsync(Guid showtimeId, CancellationToken ct) =>
+    public Task<SeatMap?> ReadSeatMapAsync(Guid showtimeId, string? userId, CancellationToken ct) =>
         db.Showtimes.AsNoTracking()
             .Where(s => s.Id == showtimeId && (s.Event.Status == PublicationStatus.Published || s.Event.Status == PublicationStatus.SalesPaused)
                 && s.SalesCloseAt > ApplicationDbContext.StatementTimestamp())
@@ -83,6 +83,7 @@ public sealed class CatalogService(ApplicationDbContext db)
                         db.Tickets.Any(ticket => ticket.ShowtimeSeatId == seat.Id) ? "Booked"
                         : seat.ActiveHold != null && seat.ActiveHold.ExpiresAt > ApplicationDbContext.StatementTimestamp()
                             ? "Held" : "Available"))
-                    .ToList(), s.Event.Status == PublicationStatus.SalesPaused))
+                    .ToList(), s.Event.Status == PublicationStatus.SalesPaused, s.Event.SeatLimit,
+                userId == null ? 0 : db.Tickets.Count(t => t.ShowtimeSeat.ShowtimeId == s.Id && t.Order.UserId == userId)))
             .SingleOrDefaultAsync(ct);
 }

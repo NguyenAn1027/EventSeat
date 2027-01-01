@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.RegularExpressions;
 using EventSeat.Web.Modules.Accounts;
 using EventSeat.Web.Modules.Booking;
+using EventSeat.Web.Modules.Catalog;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -128,13 +129,16 @@ public sealed partial class HoldIntegrationTests
     public async Task AdminOrderPaginationUsesStableOrderingAndKeepsFilters()
     {
         var show = await CreateShowtime(21);
-        using var buyer = await SignIn(show);
         using var admin = await SignIn(show, AccountRoles.Admin);
         var orders = new List<OrderReceipt>();
-        foreach (var seat in show.Seats)
+        foreach (var group in show.Seats.Chunk(Event.DefaultSeatLimit))
         {
-            var (order, _) = await BuyTickets(buyer, show, seat);
-            orders.Add(order);
+            using var buyer = await SignIn(show);
+            foreach (var seat in group)
+            {
+                var (order, _) = await BuyTickets(buyer, show, seat);
+                orders.Add(order);
+            }
         }
 
         await using var db = fixture.CreateContext();

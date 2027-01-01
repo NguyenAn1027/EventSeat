@@ -27,7 +27,7 @@ Trang chi tiết, ngày trên thẻ và giá thấp nhất chỉ dùng các su�
 
 Người dùng đã đăng nhập xem hồ sơ tại `GET /Identity/Account/Profile` và đổi mật khẩu bằng `POST /Identity/Account/Profile/Password`. Biểu mẫu gửi `currentPassword`, `newPassword` và `confirmPassword`.
 
-Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại). Tài khoản chỉ có vai trò `User` nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất. Mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published và SalesPaused cho sửa tên, slug, thể loại, mô tả. Khóa giờ, địa điểm, ghế và giá. Lưu trữ trả 409 nếu còn ghế đang giữ hoặc có vé thuộc suất chưa qua mốc bắt đầu + 4 giờ. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
+Trang quản trị chuyển khách chưa đăng nhập tới form đăng nhập (302, giữ đường dẫn quay lại). Tài khoản chỉ có vai trò `User` nhận 403. POST yêu cầu antiforgery token. Dữ liệu sai trả 400, mã không tồn tại hoặc suất sai sự kiện trả 404, xung đột trạng thái hoặc slug trả 409. Công bố yêu cầu ít nhất một suất. Mỗi suất chưa đóng bán và có 1–300 ghế hợp lệ. Published và SalesPaused cho sửa tên, slug, thể loại, mô tả và hạn mức `SeatLimit` (2, 4, 6 hoặc 8, mặc định 4). Khóa giờ, địa điểm, ghế và giá. Lưu trữ trả 409 nếu còn ghế đang giữ hoặc có vé thuộc suất chưa qua mốc bắt đầu + 4 giờ. Archived ẩn khỏi danh mục, khóa sửa và không công bố lại.
 
 Admin lấy hình học ghế bằng `GET /admin/events/{eventId}/showtimes/venue-seats?venueId=...`. Mỗi phần tử gồm `label`, `row` và `column`. Trình tạo ghế gửi `SeatsJson` khi lưu. Máy chủ kiểm tra lại tọa độ, mã, giá, giới hạn 300 ghế và trạng thái nháp.
 
@@ -35,13 +35,13 @@ Admin lấy hình học ghế bằng `GET /admin/events/{eventId}/showtimes/venu
 
 | Phương thức và đường dẫn | Quyền | Kết quả |
 |---|---|---|
-| GET /api/showtimes/{id}/seats | Công khai | 200 với `serverNow` UTC, `salesPaused` (boolean) và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
+| GET /api/showtimes/{id}/seats | Công khai | 200 với `serverNow` UTC, `salesPaused` (boolean), `seatLimit` (hạn mức của sự kiện), `purchased` (số vé đã mua của tài khoản hiện tại cho suất này, bằng 0 với khách chưa đăng nhập) và `seats[id,label,row,column,price,status]`. Suất không tồn tại, đã đóng bán hoặc thuộc sự kiện Draft/Archived trả 404. |
 | GET /api/holds/current?showtimeId=... | User | 200 với mảng các hold còn hiệu lực, chưa có Order, của tài khoản tại suất đó. Mảng rỗng khi không có hold, suất đã đóng bán hoặc sự kiện đã lưu trữ. |
 | POST /api/holds | User + CSRF | JSON `{showtimeId,seatIds}` và header `Idempotency-Key` dạng UUID. 201 với `holdId`, `items[seatId,label,price]`, `total`, `expiresAt` và `serverNow`. |
 
 `seats[].id` và ID gửi trong `seatIds` đều là `ShowtimeSeat.Id`. Mã ghế, tọa độ và giá VND lấy từ inventory của suất. Danh sách sắp theo hàng rồi cột. Sơ đồ dùng cùng thời điểm PostgreSQL cho `serverNow`, kiểm tra đóng bán và hạn giữ. Ghế có Ticket hiện `Booked`, sau đó xét `Held` và `Available`. Yêu cầu giữ mới có ghế `Booked` trả `409 SEAT_UNAVAILABLE`. Các phản hồi sơ đồ và giữ ghế dùng `Cache-Control: no-store`.
 
-POST nhận 1–8 ID phân biệt cùng suất. Máy chủ lấy chủ hold từ cookie đăng nhập và chụp giá từ inventory. Cả nhóm thành công hoặc giao dịch rollback. Hạn giữ là mốc sớm hơn giữa 5 phút sau khi lấy đủ khóa và giờ đóng bán. Gửi lại cùng key và cùng nhóm ghế, kể cả đổi thứ tự, trả `201` với cùng hold, giá và expiry, cùng `serverNow` mới. Sau expiry, replay vẫn trả hold cũ. Để giữ lại cần yêu cầu mới với key mới.
+POST nhận 1–8 ID phân biệt cùng suất. Máy chủ lấy chủ hold từ cookie đăng nhập và chụp giá từ inventory. Cả nhóm thành công hoặc giao dịch rollback. Hạn giữ là mốc sớm hơn giữa 10 phút sau khi lấy đủ khóa và giờ đóng bán. Gửi lại cùng key và cùng nhóm ghế, kể cả đổi thứ tự, trả `201` với cùng hold, giá và expiry, cùng `serverNow` mới. Sau expiry, replay vẫn trả hold cũ. Để giữ lại cần yêu cầu mới với key mới.
 
 Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng origin. Lỗi giữ ghế trả `application/problem+json` với `code` và `traceId`.
 
@@ -52,7 +52,7 @@ Gửi header `RequestVerificationToken` từ biểu mẫu Razor và cookie cùng
 | 403 | `USER_ROLE_REQUIRED` |
 | 404 | `SHOWTIME_NOT_FOUND` |
 | 429 | `HOLD_RATE_LIMIT` khi vượt 30 yêu cầu tạo lượt giữ mỗi phút trên một tài khoản trong một tiến trình. Xem `Retry-After`. |
-| 409 | `HOLD_LIMIT_EXCEEDED` nếu tổng đang giữ của tài khoản cho suất vượt 8, `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `SALES_PAUSED` khi tạo lượt mới, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
+| 409 | `HOLD_LIMIT_EXCEEDED` nếu tổng vé đã mua, ghế còn hạn và ghế yêu cầu thêm của tài khoản trên suất vượt `seatLimit`, `SEAT_UNAVAILABLE` (kèm `seatIds`), `SALES_CLOSED`, `SALES_PAUSED` khi tạo lượt mới, `IDEMPOTENCY_PAYLOAD_MISMATCH` |
 | 503 | `DATABASE_UNAVAILABLE`. Gửi lại với cùng idempotency key. |
 
 Mỗi phần tử từ `current` có cùng cấu trúc với phản hồi POST. Trang chi tiết đọc lại `current` để khôi phục `holdId` hợp lệ trong URL. Khi URL thiếu ID hoặc hold không còn hiệu lực, người dùng chọn trong danh sách hold còn hạn của tài khoản. Đọc lại trạng thái và đổi tab giữ nguyên expiry.

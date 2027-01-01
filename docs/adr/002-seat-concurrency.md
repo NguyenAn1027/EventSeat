@@ -10,7 +10,7 @@
 
 Một con trỏ còn lưu sau khi hết hạn không khiến ghế bị giữ vĩnh viễn. Giao dịch tiếp theo có thể nhận lại ghế. Trình duyệt dùng thông tin chủ lượt giữ để hiển thị “Tôi đang giữ”.
 
-Hai yêu cầu có thể chọn các nhóm ghế rời nhau. Vì vậy thao tác tạo giữ dùng thêm một khóa giao dịch trên cặp tài khoản và suất. Sau khi nhận khóa, câu lệnh mới đếm các ghế có con trỏ giữ của tài khoản còn hạn. Nếu cộng nhóm mới vượt 8, giao dịch trả `409 HOLD_LIMIT_EXCEEDED`. Ghế đã trả, đã đặt hoặc hết hạn không chiếm hạn mức.
+Hai yêu cầu có thể chọn các nhóm ghế rời nhau. Vì vậy thao tác tạo giữ dùng thêm một khóa giao dịch trên cặp tài khoản và suất. Sau khi nhận khóa, câu lệnh mới đếm các ghế tài khoản đã mua hoặc đang giữ còn hạn. Nếu cộng nhóm mới vượt hạn mức sự kiện, giao dịch trả `409 HOLD_LIMIT_EXCEEDED`. Ghế đã trả hoặc hết hạn mà chưa mua không chiếm hạn mức.
 
 ## Khi hai người cùng chọn ghế A1
 
@@ -38,7 +38,7 @@ Ví dụ giả định A lấy khóa trước và hoàn tất giao dịch. Nếu
 | Xác nhận | Khóa sự kiện, suất, lượt giữ rồi danh sách ghế. Nếu đã có đơn của chủ lượt giữ, trả lại kết quả đó. Khi tạo đơn mới, kiểm tra hạn và từng con trỏ, cộng giá từ `HoldItems`, ghi đơn, phát vé và xóa con trỏ trong cùng giao dịch. |
 | Hủy giữ | Khóa lượt giữ, kiểm tra chủ sở hữu và từ chối nếu đã có đơn. Chỉ xóa con trỏ còn trỏ tới lượt đó. Rút hạn về thời điểm hiện tại nếu lượt giữ còn hiệu lực. |
 
-Giao dịch giữ tối đa 8 ghế cùng suất và chỉ thành công khi toàn bộ nhóm hợp lệ. Thứ tự khóa thống nhất giảm khả năng hai giao dịch chờ nhau khi người dùng chọn ghế theo thứ tự khác nhau. Hạn giữ bằng `min(thời điểm quyết định + 5 phút, SalesCloseAt)`.
+Mỗi sự kiện có hạn mức 2, 4, 6 hoặc 8 ghế (mặc định 4) cho mỗi tài khoản trên từng suất. Sau khi khóa, một truy vấn đếm ghế đang giữ còn hạn hoặc đã mua. Chỉ nhận cả nhóm nếu tổng mới trong hạn mức. Giảm hạn mức không thu hồi vé hoặc lượt giữ trước đó. Thứ tự khóa thống nhất giảm khả năng hai giao dịch chờ nhau khi người dùng chọn ghế theo thứ tự khác nhau. Hạn giữ bằng `min(thời điểm quyết định + 10 phút, SalesCloseAt)`.
 
 ## Gửi lại sau khi mất kết nối
 

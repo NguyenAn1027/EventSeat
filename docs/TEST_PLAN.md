@@ -51,7 +51,10 @@ Bảng này mô tả kết quả kỳ vọng. Xem [kết quả chạy thực t�
 | Tình huống | Kỳ vọng |
 |---|---|
 | Tạo 6 hàng × 10 ghế, áp giá cho A–B, ẩn và hoàn tác, lưu rồi mở lại | Mã, vị trí và giá khớp. Không cho tạo 31 × 10 ghế. Địa điểm cũ giữ nguyên vị trí. |
-| Hai yêu cầu cùng tài khoản và suất, mỗi yêu cầu 5 ghế khác nhau | Một lượt thành công. Lượt còn lại trả 409. Giữ thêm 3 ghế được, ghế thứ 9 bị từ chối. |
+| Cùng một tài khoản gửi đồng thời hai yêu cầu, mỗi yêu cầu 3 ghế khác nhau trên cùng suất, hạn mức 4 | Một lượt thành công, lượt còn lại trả 409. Giữ thêm 1 ghế được, ghế thứ 5 bị từ chối. |
+| Admin chọn 2, 4, 6 hoặc 8 ghế rồi thử gửi giá trị 5 | Mức hợp lệ được lưu. Giá trị 5 bị từ chối và không thay đổi mức đã lưu. |
+| Mua 1 vé rồi giữ thêm ghế cho cùng suất | Vé đã mua và ghế còn hạn cùng tính vào hạn mức. Tài khoản khác có hạn mức riêng. |
+| Tạo lượt giữ khi còn hơn 10 phút hoặc chỉ còn 2 phút trước giờ đóng bán | Thời hạn lần lượt là 10 phút và thời gian còn lại đến giờ đóng bán. |
 | Gửi yêu cầu tạo giữ thứ 31 trong một phút | Nhận 429 và `Retry-After`. Tài khoản khác vẫn giữ ghế được. |
 | Đưa vé sai sự kiện, sai suất, quá sớm hoặc quá muộn | Không cập nhật `CheckedInAt`. Khi hai cổng quét cùng vé đúng giờ, đúng một cổng nhận `ok`. |
 | Khởi tạo database mới rồi chạy lại | Năm lịch công khai vào 19 giờ Việt Nam trong tương lai, giữ nguyên khi khởi tạo lại. |

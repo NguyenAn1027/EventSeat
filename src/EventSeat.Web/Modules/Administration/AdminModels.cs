@@ -14,6 +14,9 @@ public sealed class EventInput
     [Display(Name = "Mô tả")] public string Description { get; set; } = "";
     [Required(ErrorMessage = "Nhập thể loại."), StringLength(60, ErrorMessage = "Thể loại tối đa 60 ký tự.")]
     [Display(Name = "Thể loại")] public string Category { get; set; } = "";
+    [AllowedValues(2, 4, 6, 8, ErrorMessage = "Chọn 2, 4, 6 hoặc 8 ghế.")]
+    [Display(Name = "Giới hạn mỗi tài khoản cho một suất diễn")]
+    public int SeatLimit { get; set; } = Catalog.Event.DefaultSeatLimit;
 }
 public sealed class ShowtimeInput
 {

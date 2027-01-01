@@ -50,7 +50,7 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
             gate.SetResult();
             var winner = Assert.Single(await Task.WhenAll(attempts), attempt => attempt.Hold is not null);
             var hold = winner.Hold!;
-            Assert.Equal(TimeSpan.FromMinutes(5), hold.ExpiresAt - hold.ServerNow);
+            Assert.Equal(TimeSpan.FromMinutes(10), hold.ExpiresAt - hold.ServerNow);
             await using var db = fixture.CreateContext();
             var stored = Assert.Single(await db.SeatHolds.Where(h => h.ShowtimeId == sample.Id).Include(h => h.Items).ToListAsync());
             Assert.Equal(winner.UserId, stored.UserId);
@@ -395,23 +395,53 @@ public sealed partial class HoldIntegrationTests : IClassFixture<DatabaseFixture
     [Fact]
     public async Task ConcurrentDisjointHoldsShareOneQuotaPerAccountAndShowtime()
     {
-        var show = await CreateShowtime(10);
+        var show = await CreateShowtime(6);
         using var buyer = await SignIn(show);
-        var results = await Task.WhenAll(Post(buyer, show, Guid.NewGuid(), show.Seats[..5]),
-            Post(buyer, show, Guid.NewGuid(), show.Seats[5..]));
+        var results = await Task.WhenAll(Post(buyer, show, Guid.NewGuid(), show.Seats[..3]),
+            Post(buyer, show, Guid.NewGuid(), show.Seats[3..]));
         using var rejected = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
         await Problem(rejected, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
         using var accepted = Assert.Single(results, r => r.StatusCode == HttpStatusCode.Created);
         var held = await ReadHold(accepted);
         var spare = show.Seats.Except(held.Items.Select(i => i.SeatId)).ToArray();
-        using var topUp = await Post(buyer, show, Guid.NewGuid(), spare[..3]);
+        using var topUp = await Post(buyer, show, Guid.NewGuid(), spare[0]);
         await ReadHold(topUp);
-        using var ninth = await Post(buyer, show, Guid.NewGuid(), spare[3]);
-        await Problem(ninth, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
-        Assert.Equal(8, (await Current(buyer, show)).Sum(h => h.Items.Count));
+        using var fifth = await Post(buyer, show, Guid.NewGuid(), spare[1]);
+        await Problem(fifth, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
+        Assert.Equal(4, (await Current(buyer, show)).Sum(h => h.Items.Count));
         var other = await CreateShowtime();
         using var separate = await Post(buyer, other, Guid.NewGuid(), other.Seats[0]);
         await ReadHold(separate);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(8)]
+    public async Task PurchasesAndLiveHoldsShareEventLimit(int limit)
+    {
+        var show = await CreateShowtime(10);
+        using var buyer = await SignIn(show);
+        using var other = await SignIn(show);
+        await using var db = fixture.CreateContext();
+        var item = await db.Events.SingleAsync(e => e.Id == show.EventId);
+        Assert.Equal(4, item.SeatLimit);
+        item.SeatLimit = limit;
+        await db.SaveChangesAsync();
+        var hold = await Reserve(buyer, show, show.Seats[0]);
+        Assert.Equal(TimeSpan.FromMinutes(10), hold.ExpiresAt - hold.ServerNow);
+        using var confirmed = await Confirm(buyer, hold.HoldId, Guid.NewGuid());
+        await ReadReceipt(confirmed, HttpStatusCode.Created);
+        var url = $"/api/showtimes/{show.Id}/seats";
+        var map = await buyer.Client.GetFromJsonAsync<SeatMap>(url);
+        Assert.Equal(limit, map!.SeatLimit);
+        Assert.Equal(1, map.Purchased);
+        Assert.Equal(0, (await other.Client.GetFromJsonAsync<SeatMap>(url))!.Purchased);
+        await Reserve(buyer, show, show.Seats[1..limit]);
+        using var over = await Post(buyer, show, Guid.NewGuid(), show.Seats[limit]);
+        await Problem(over, HttpStatusCode.Conflict, "HOLD_LIMIT_EXCEEDED");
+        await Reserve(other, show, show.Seats[limit]);
     }
 
     private async Task<Sample> CreateShowtime(int count = 3, TimeSpan? closesIn = null)

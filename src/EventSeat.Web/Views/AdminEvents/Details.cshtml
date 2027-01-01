@@ -14,6 +14,7 @@
     <p class="eyebrow">CHI TIẾT QUẢN TRỊ</p>
     <partial name="_EventStatus" model="Model.Status" />
     <h1 class="mt-2">@Model.Title</h1>
+    <p>Tối đa @Model.SeatLimit ghế mỗi tài khoản cho một suất · Giữ chỗ tối đa 10 phút</p>
     <p class="mb-0">@Model.Category · @Model.Slug</p>
 </header>
 @if (ViewData["ActionError"] is string error)

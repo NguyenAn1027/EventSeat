@@ -265,6 +265,25 @@ public sealed class Phase1IntegrationTests(DatabaseFixture fixture) : IClassFixt
     }
 
     [Fact]
+    public async Task AdminCanSetSeatLimitAndInvalidLimitDoesNotOverwriteIt()
+    {
+        using var admin = await SignInAdmin();
+        var fields = EventFields();
+        var id = await CreateDraft(admin, fields);
+        var path = $"{Admin}/{id}/edit";
+        var form = await Page(admin, path);
+        Assert.Contains("name=\"SeatLimit\"", form);
+        fields["SeatLimit"] = "6";
+        using var saved = await Post(admin, path, fields, Token(form));
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        fields["SeatLimit"] = "5";
+        using var invalid = await Post(admin, path, fields, Token(await Page(admin, path)));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        await using var db = fixture.CreateContext();
+        Assert.Equal(6, (await db.Events.SingleAsync(e => e.Id == id)).SeatLimit);
+    }
+
+    [Fact]
     public async Task DraftToPublishedToArchivedControlsCatalogAndStructuralEdits()
     {
         using var admin = await SignInAdmin();

@@ -43,6 +43,7 @@ public sealed class AdminCatalogService(ApplicationDbContext db)
         item.Slug = input.Slug;
         item.Description = input.Description.Trim();
         item.Category = input.Category.Trim();
+        item.SeatLimit = input.SeatLimit;
         if (!id.HasValue) db.Events.Add(item);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

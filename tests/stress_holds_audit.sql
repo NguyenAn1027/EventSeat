@@ -27,7 +27,7 @@ WHERE s."ActiveHoldId" IS NOT NULL;
 SELECT 'holds', count(*), count(*) FILTER (WHERE h."Id" = :'hold'::uuid
        AND h."UserId" = (SELECT "Id" FROM "AspNetUsers" WHERE "Email" = :'winner_email')
        AND h."ExpiresAt" > statement_timestamp()
-       AND h."ExpiresAt" = LEAST(h."CreatedAt" + interval '5 minutes', s."SalesCloseAt"))
+       AND h."ExpiresAt" = LEAST(h."CreatedAt" + interval '10 minutes', s."SalesCloseAt"))
 FROM "SeatHolds" h JOIN "Showtimes" s ON s."Id" = h."ShowtimeId" WHERE h."ShowtimeId" = :'show'::uuid
 UNION ALL
 SELECT 'pointer', count(*), count(*) FILTER (WHERE "Id" = :'seat'::uuid AND "ActiveHoldId" = :'hold'::uuid)

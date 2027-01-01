@@ -23,7 +23,7 @@ sequenceDiagram
     API->>DB: Mở giao dịch và ghi nhận khóa yêu cầu
     API->>DB: Khóa sự kiện, suất, ghế theo ID và hạn mức tài khoản
     API->>DB: Đọc giờ, kiểm tra ghế và tổng đang giữ
-    alt Đã hết chỗ hoặc vượt 8 ghế
+    alt Đã hết chỗ hoặc vượt hạn mức của sự kiện
         DB-->>API: Hủy toàn bộ giao dịch
         API-->>UI: 409 và mã lỗi
     else Đủ điều kiện

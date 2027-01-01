@@ -31,9 +31,9 @@ Trong luồng đặt vé trên web, UC06 bao gồm UC05. UC13 mở rộng UC12 k
 
 **Điều kiện đầu** — User chọn một suất còn bán của sự kiện Published.
 
-1. Chọn 1–8 ghế trên sơ đồ và bấm giữ. Trình duyệt gửi ID suất, ID ghế và khóa yêu cầu.
-2. Máy chủ khóa dữ liệu, kiểm tra trạng thái, hạn mức 8 ghế mỗi tài khoản trên suất đó và khả năng giữ cả nhóm.
-3. Máy chủ ghi giá từng ghế và đặt hạn sớm hơn giữa giờ đóng bán và 5 phút sau khi lấy đủ khóa.
+1. Chọn ghế trong hạn mức còn lại trên sơ đồ và bấm giữ. Trình duyệt gửi ID suất, ID ghế và khóa yêu cầu.
+2. Máy chủ khóa dữ liệu, kiểm tra trạng thái, hạn mức của sự kiện (mặc định 4 ghế mỗi tài khoản trên suất đó, tính cả vé đã mua và ghế còn hạn) và khả năng giữ cả nhóm.
+3. Máy chủ ghi giá từng ghế và đặt hạn sớm hơn giữa giờ đóng bán và 10 phút sau khi lấy đủ khóa.
 
 **Ngoại lệ** — Một ghế đã bị chiếm khiến cả nhóm thất bại. Tạm ngừng bán trả `409 SALES_PAUSED` cho lượt mới. Nếu mất phản hồi, gửi lại cùng khóa và nội dung để lấy kết quả cũ.
 

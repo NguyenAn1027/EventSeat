@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Chọn ghế trên sơ đồ, giữ chỗ tối đa 5 phút và nhận vé QR để vào cửa.</strong><br>
+  <strong>Chọn ghế trên sơ đồ, giữ chỗ tối đa 10 phút và nhận vé QR để vào cửa.</strong><br>
   Đồ án SE347 · Công nghệ web và ứng dụng · Trường Đại học Công nghệ Thông tin, ĐHQG TP.HCM
 </p>
 
@@ -32,7 +32,7 @@ Hai người cùng chọn B3, ai sẽ nhận được vé? **Chọn ghế** ch�
 
 | Bước | Trải nghiệm |
 |---|---|
-| Chọn và giữ | Xem sân khấu, vùng giá và tổng tiền cho 1–8 ghế. Mỗi tài khoản giữ tối đa 8 ghế cùng lúc cho mỗi suất, kể cả khi mở nhiều tab. |
+| Chọn và giữ | Mỗi tài khoản được tối đa **4 ghế mỗi suất** theo mặc định, tính cả vé đã mua và ghế đang giữ trên mọi tab. Admin có thể chọn 2, 4, 6 hoặc 8 ghế khi tạo hoặc sửa sự kiện. Thời gian giữ tối đa 10 phút. |
 | Xác nhận | Mỗi ghế nhận một vé QR. Gửi lại yêu cầu xác nhận cho cùng lượt giữ trả về đơn đã tạo. |
 | Vào cửa | Admin quét QR bằng camera hoặc dán mã. Vé quét lại hiển thị giờ vào cửa lần đầu. |
 
@@ -70,12 +70,14 @@ Dùng hai cửa sổ trình duyệt có phiên đăng nhập riêng, chẳng h�
 | Bước | Thao tác | Kết quả cần quan sát |
 |---|---|---|
 | 1 | Đăng ký tài khoản khách hàng, vào [Sự kiện](http://127.0.0.1:8080/Events) và lọc theo ngày hoặc thể loại. | Danh sách cập nhật tại chỗ. Bản cài mới có 5 sự kiện công khai và 1 bản nháp chỉ Admin thấy. |
-| 2 | Mở cùng suất ở cả hai cửa sổ. Chọn 1–8 ghế và giữ ở cửa sổ đầu. | Cửa sổ đầu có đồng hồ đếm ngược. Cửa sổ thứ hai thấy ghế đang được giữ. |
+| 2 | Mở cùng suất ở cả hai cửa sổ. Chọn 1–4 ghế với hạn mức mặc định và giữ ở cửa sổ đầu. | Cửa sổ đầu có đồng hồ đếm ngược. Cửa sổ thứ hai thấy ghế đang được giữ. |
 | 3 | Xác nhận đơn, mở [Vé của tôi](http://127.0.0.1:8080/my-tickets) rồi chọn một vé. | Mỗi ghế có một vé. Chọn **Sao chép mã check-in** khi đã cấu hình QR. |
 | 4 | Ở cửa sổ thứ hai, đăng nhập Admin và mở [Check-in](http://127.0.0.1:8080/admin/checkin). Chọn đúng suất. Nếu thử vé tương lai ở Development, đánh dấu **Thử ngoài giờ**. Quét QR hoặc dán cùng mã hai lần. | Lần đầu ghi nhận giờ vào cửa. Lần thứ hai báo vé đã dùng. |
 | 5 | Mở [Đơn hàng](http://127.0.0.1:8080/admin/orders) và [Dashboard](http://127.0.0.1:8080/admin/dashboard). | Đối chiếu số đơn, số vé và doanh thu theo cùng bộ lọc. Có thể xuất CSV từ danh sách đơn. |
 
-Khi tạo database mới, năm sự kiện công khai diễn lúc 19:00 giờ Việt Nam, sau ngày khởi tạo lần lượt 7, 14, 21, 30 và 45 ngày. Mỗi suất đóng bán trước 30 phút. Chạy lại khởi tạo giữ nguyên lịch cũ và các vé đã phát hành.
+Khi tạo database mới, hệ thống tạo danh mục mẫu và chưa có lịch sử mua vé. Để kiểm tra doanh thu và check-in, hãy tạo đơn bằng tài khoản khách rồi đăng nhập Admin ở cửa sổ khác.
+
+Năm sự kiện công khai diễn lúc 19:00 giờ Việt Nam, sau ngày khởi tạo lần lượt 7, 14, 21, 30 và 45 ngày. Mỗi suất đóng bán trước 30 phút. Chạy lại khởi tạo giữ nguyên lịch cũ và các vé đã phát hành.
 
 ## Thiết kế sơ đồ và soát vé
 
@@ -107,7 +109,7 @@ Stress Lab chạy nhiều giao dịch từ một phiên Admin. Xem [kế hoạch
 
 ## Kiểm thử và tài liệu
 
-Bản Release trên máy phát triển đạt **93/93 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
+Bản Release trên máy phát triển đạt **98/98 kiểm thử xUnit** với PostgreSQL. [Kết quả kiểm thử](docs/TEST_RESULTS.md) ghi riêng các lần kiểm tra trên Chrome và mốc CI trước đó. [GitHub Actions](https://github.com/NguyenAn1027/EventSeat/actions/workflows/ci.yml) hiển thị trạng thái của các commit đã đẩy lên GitHub.
 
 | Nội dung | Tài liệu |
 |---|---|

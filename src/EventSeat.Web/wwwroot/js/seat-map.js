@@ -103,11 +103,11 @@
     });
 
     function renderReceipt(state, selected) {
-        const key = selected.map(s => s.id).join(',');
+        const key = state.limit + ':' + selected.map(s => s.id).join(',');
         if (state.receipt === key) return;
         state.receipt = key;
         const amount = currency.format(selected.reduce((sum, seat) => sum + seat.price, 0));
-        setText(count, selected.length + ' / 8');
+        setText(count, selected.length + ' / ' + state.limit);
         setText(total, amount);
         setText(quantityLabel, selected.length ? '· ' + selected.length + ' ghế' : '');
         setText(selectionSummary, selected.length
@@ -134,8 +134,8 @@
     function render(state) {
         const holds = state.holds.filter(hold => hold.deadline > performance.now());
         const mine = new Set(holds.flatMap(hold => hold.items.map(seat => seat.seatId)));
-        const remaining = Math.max(0, 8 - mine.size);
-        setText(document.getElementById('seat-quota'), 'Đang giữ ' + mine.size + '/8 ghế · Có thể giữ thêm ' + remaining);
+        const remaining = Math.max(0, state.limit - state.purchased - mine.size);
+        setText(document.getElementById('seat-quota'), !form ? '' : 'Đã mua ' + state.purchased + ' · Đang giữ ' + mine.size + ' · Có thể giữ thêm ' + remaining + ' ghế');
         const unavailable = state.seats.filter(seat =>
             (seat.status !== 'Available' || mine.has(seat.id)) && state.selected.delete(seat.id));
         if (unavailable.length) {
@@ -163,7 +163,7 @@
         const selected = state.seats.filter(seat => state.selected.has(seat.id));
         renderReceipt(state, selected);
         if (selected.length > remaining)
-            setText(message, 'Hãy bỏ bớt ' + (selected.length - remaining) + ' ghế để không vượt giới hạn 8 ghế mỗi suất.');
+            setText(message, 'Hãy bỏ bớt ' + (selected.length - remaining) + ' ghế để không vượt giới hạn ' + state.limit + ' ghế mỗi suất.');
         if (login) login.hidden = Boolean(state.paused);
         if (!form) return;
         submit.disabled = (state.paused && !pending) || state.posting || confirming || (!pending && (!state.ready || !selected.length || selected.length > remaining));
@@ -237,6 +237,9 @@
             }
             if (!map.body) throw new Error('Seat map request failed');
 
+            state.limit = map.body.seatLimit;
+            state.purchased = map.body.purchased;
+            setText(document.getElementById('seat-limit-value'), String(state.limit));
             state.paused = map.body.salesPaused;
             state.seats = map.body.seats;
             if (!state.elements.size && state.seats.length) {
@@ -247,7 +250,7 @@
                         const preview = sessionStorage.getItem(key);
                         sessionStorage.removeItem(key);
                         if (preview) {
-                            const ids = preview.split(',').slice(0, 8);
+                            const ids = preview.split(',').slice(0, state.limit);
                             state.selected = new Set(state.seats.filter(s => ids.includes(s.id)).map(s => s.id));
                         }
                     } catch { /* Browser storage is optional. */ }
@@ -291,6 +294,7 @@
         active?.read?.abort();
         active = {
             button, id: button.dataset.showtimeId, holdId, ready: false,
+            limit: Number(document.getElementById('seat-limit-value').textContent), purchased: 0,
             seats: [], selected: new Set(), holds: [], elements: new Map(),
         };
         hideTip();

@@ -154,7 +154,7 @@ def run_lab(args, base, email, password, report):
     available = sql(args.psql, """
         SELECT count(*) FROM "ShowtimeSeats" i JOIN "Showtimes" s ON s."Id" = i."ShowtimeId"
         WHERE s."Id" = :'show'::uuid AND i."Id" = :'seat'::uuid AND i."ActiveHoldId" IS NULL
-          AND s."SalesCloseAt" > clock_timestamp() + interval '5 minutes'
+          AND s."SalesCloseAt" > clock_timestamp() + interval '10 minutes'
           AND NOT EXISTS (SELECT 1 FROM "Tickets" t WHERE t."ShowtimeSeatId" = i."Id");
         """, show=show_id, seat=seat_id)
     require(available == ["1"], "the fixture must exist and be available in the audited database")

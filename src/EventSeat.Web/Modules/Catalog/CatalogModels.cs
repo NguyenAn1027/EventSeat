@@ -12,6 +12,8 @@ public sealed class Event
     [Required, MaxLength(160)] public string Slug { get; set; } = "";
     [Required, MaxLength(4000)] public string Description { get; set; } = "";
     [Required, MaxLength(60)] public string Category { get; set; } = "";
+    public const int DefaultSeatLimit = 4;
+    public int SeatLimit { get; set; } = DefaultSeatLimit;
     public PublicationStatus Status { get; set; }
     public List<Showtime> Showtimes { get; set; } = [];
 }

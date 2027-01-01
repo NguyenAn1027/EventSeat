@@ -55,7 +55,7 @@ MVC kiểm tra token chống giả mạo trên các yêu cầu thay đổi dữ 
 | Sơ đồ ghế | Sau khi giao dịch giữ, trả hoặc đặt hoàn tất, `SeatNotifier` gửi ID suất tới nhóm đang xem suất đó. | Đăng ký lại nhóm khi đổi suất hoặc kết nối lại. Tải sơ đồ và lượt giữ của chính tài khoản qua Fetch. Việc tải lại mỗi 4 giây xử lý cả trường hợp hết hạn. |
 | Live Monitor | `StressLabService` đưa tiến độ vào hàng đợi để gửi cho tài khoản Admin đang chạy thử. Giao dịch không phải chờ gửi SignalR. | Lọc theo `runId`. Khi POST hoàn tất, lấy toàn bộ kết quả từ `report.attempts` để bù thông báo bị lỡ. |
 
-Giới hạn 30 POST tạo lượt giữ mỗi phút cho một tài khoản áp dụng trong từng tiến trình web. Giới hạn 8 ghế đang giữ cho cùng tài khoản và suất dùng khóa PostgreSQL giữa các tiến trình. Cấu hình hiện tại chạy một tiến trình web. Nhóm SignalR và giới hạn một lượt Stress Lab cùng lúc có phạm vi trong tiến trình đó. Khi triển khai nhiều tiến trình, cần bổ sung cơ chế phân phối thông báo và điều phối lượt thử giữa các máy. Khóa ghế và ràng buộc phát vé vẫn do PostgreSQL thực thi.
+Giới hạn 30 POST tạo lượt giữ mỗi phút cho một tài khoản áp dụng trong từng tiến trình web. Hạn mức mỗi tài khoản trên một suất (mặc định 4 ghế, gồm vé đã mua và ghế còn hạn) dùng khóa PostgreSQL giữa các tiến trình. Cấu hình hiện tại chạy một tiến trình web. Nhóm SignalR và giới hạn một lượt Stress Lab cùng lúc có phạm vi trong tiến trình đó. Khi triển khai nhiều tiến trình, cần bổ sung cơ chế phân phối thông báo và điều phối lượt thử giữa các máy. Khóa ghế và ràng buộc phát vé vẫn do PostgreSQL thực thi.
 
 ## Thư viện trình duyệt
 

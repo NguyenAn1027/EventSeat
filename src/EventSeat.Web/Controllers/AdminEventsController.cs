@@ -36,7 +36,7 @@ public sealed class AdminEventsController(ApplicationDbContext db, AdminCatalogS
         if (item is null) return NotFound();
         if (item.Status == PublicationStatus.Archived) return Conflict("Sự kiện đã lưu trữ không được sửa.");
         ViewData["Id"] = id;
-        return View(new EventInput { Title = item.Title, Slug = item.Slug, Description = item.Description, Category = item.Category });
+        return View(new EventInput { Title = item.Title, Slug = item.Slug, Description = item.Description, Category = item.Category, SeatLimit = item.SeatLimit });
     }
 
     [HttpPost("create", Name = "AdminEventCreate"), HttpPost("{id:guid}/edit", Name = "AdminEventEdit")]
