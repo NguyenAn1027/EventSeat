@@ -16,47 +16,26 @@ else
     <div class="event-grid">
         @foreach (var item in Model.Items)
         {
-            var artClass = item.Category switch
+            var cover = item.Title.ToLowerInvariant() switch
             {
-                "Âm nhạc" => "art-music",
-                "Công nghệ" => "art-tech",
-                "Workshop" or "Hội thảo" => "art-workshop",
-                "Sân khấu" or "Nghệ thuật" => "art-stage",
-                _ => "art-default"
-            };
-            var artKicker = item.Category switch
-            {
-                "Âm nhạc" => "LIVE / MUSIC",
-                "Công nghệ" => "IDEAS / TOMORROW",
-                "Workshop" or "Hội thảo" => "HANDS-ON / LEARN",
-                "Sân khấu" or "Nghệ thuật" => "STAGE / LIVE",
-                _ => "EVENT / LIVE"
-            };
-            var artHeadline = item.Category switch
-            {
-                "Âm nhạc" => "Feel the rhythm.",
-                "Công nghệ" => "Think forward.",
-                "Workshop" or "Hội thảo" => "Build together.",
-                "Sân khấu" or "Nghệ thuật" => "Live the moment.",
-                _ => "Reserve your seat."
-            };
-            var artImg = item.Title.Contains("Indie", StringComparison.OrdinalIgnoreCase)
-                ? Url.Content("~/images/event-indie.svg")
-                : item.Category switch
+                var title when title.Contains("jazz") => "jazz",
+                var title when title.Contains("giao hưởng") => "strings",
+                var title when title.Contains("indie") || title.Contains("lễ hội") => "festival",
+                var title when title.Contains("múa") => "dance",
+                var title when title.Contains("sản phẩm số") => "design",
+                _ => item.Category switch
                 {
-                    "Âm nhạc" => Url.Content("~/images/event-music.svg"),
-                    "Công nghệ" => Url.Content("~/images/event-tech.svg"),
-                    "Workshop" or "Hội thảo" => Url.Content("~/images/event-workshop.svg"),
-                    "Sân khấu" or "Nghệ thuật" => Url.Content("~/images/event-stage.svg"),
-                    _ => Url.Content("~/images/event-tech.svg")
-                };
+                    "Âm nhạc" => "acoustic",
+                    "Công nghệ" => "tech",
+                    "Hội thảo" => "team",
+                    "Workshop" => "workshop",
+                    "Sân khấu" or "Nghệ thuật" => "theatre",
+                    _ => "conference"
+                }
+            };
             <article class="event-card">
-                <div class="event-art @artClass" aria-hidden="true">
-                    <img src="@artImg" alt="" class="event-art-img" />
-                    <span>@artKicker</span>
-                    <strong>@artHeadline</strong>
-                    <span>EVENTSEAT EXPERIENCE</span>
-                </div>
+                <img class="event-art" src="~/images/events/@(cover).jpg" asp-append-version="true"
+                     width="960" height="560" alt="" loading="lazy" decoding="async" />
                 <div class="event-card-body">
                     <div class="card-badges">
                         <span class="category-tag">@item.Category</span>
